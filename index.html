@@ -1,0 +1,2347 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIREAL CRM</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0d14;--surface:#111520;--surface2:#181e2e;--border:#1e2640;
+  --accent:#3b6ef5;--green:#22c5a0;--amber:#f5a623;--red:#e25555;
+  --purple:#8b5cf6;--orange:#f97316;--cyan:#06b6d4;
+  --text:#e8ecf4;--text2:#8892aa;--text3:#4a5270;
+  --radius:10px;--font:'DM Sans',system-ui,sans-serif
+}
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;min-height:100vh}
+
+/* ── LOGIN ── */
+#loginScreen{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;z-index:999}
+.login-logo{font-size:28px;font-weight:600;letter-spacing:1px}
+.login-logo span{color:var(--accent)}
+.login-sub{font-size:13px;color:var(--text2);text-align:center;line-height:1.8}
+#loginBtn{display:flex;align-items:center;gap:10px;background:#fff;color:#333;border:none;cursor:pointer;padding:12px 24px;border-radius:8px;font-size:14px;font-weight:500;box-shadow:0 2px 12px rgba(0,0,0,.4);transition:.15s}
+#loginBtn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(0,0,0,.5)}
+#loginBtn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+#loginError{color:var(--red);font-size:12px;max-width:320px;text-align:center;padding:8px 12px;background:rgba(226,85,85,.1);border-radius:6px;display:none}
+#appRoot{display:none}
+
+/* ── LAYOUT ── */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:50px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.logo{font-size:15px;font-weight:600}.logo span{color:var(--accent)}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.user-info{display:flex;align-items:center;gap:8px}
+.user-avatar{width:26px;height:26px;border-radius:50%;border:1px solid var(--border)}
+.user-name{font-size:11px;color:var(--text2)}
+.live-badge{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--green)}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.nav{display:flex;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:thin}
+.nav-item{padding:10px 13px;cursor:pointer;font-size:12px;font-weight:500;color:var(--text2);border-bottom:2px solid transparent;transition:.15s;white-space:nowrap;user-select:none}
+.nav-item:hover{color:var(--text)}.nav-item.active{color:var(--accent);border-bottom-color:var(--accent)}
+.page{flex:1;padding:16px 20px;max-width:1400px;margin:0 auto;width:100%;display:none}
+.page.active{display:block}
+
+/* ── COMPONENTS ── */
+.btn{padding:6px 14px;border-radius:6px;border:none;cursor:pointer;font-size:12px;font-weight:500;transition:.15s;font-family:var(--font);display:inline-flex;align-items:center;gap:5px}
+.btn:hover{opacity:.85}.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border)}.btn-ghost:hover{border-color:var(--accent);color:var(--text)}
+.btn-danger{background:rgba(226,85,85,.15);color:var(--red);border:1px solid rgba(226,85,85,.3)}
+.btn-success{background:rgba(34,197,94,.15);color:var(--green);border:1px solid rgba(34,197,94,.3)}
+.btn-warn{background:rgba(245,166,35,.15);color:var(--amber);border:1px solid rgba(245,166,35,.3)}
+.btn-sm{padding:3px 10px;font-size:11px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.card-title{font-size:12px;font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px}
+.metric-label{font-size:10px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px}
+.metric-value{font-size:20px;font-weight:600;font-family:'JetBrains Mono',monospace}
+.metric-sub{font-size:10px;color:var(--text2);margin-top:2px}
+.pbar{height:4px;background:var(--surface2);border-radius:2px;overflow:hidden;margin-top:5px}
+.pbar-fill{height:100%;border-radius:2px;transition:.5s}
+.tc{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.sb{position:relative;flex:1;min-width:140px}
+.sb input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px 6px 28px;font-size:12px;font-family:var(--font)}
+.sb input:focus{outline:none;border-color:var(--accent)}
+.sb-icon{position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:12px;pointer-events:none}
+select{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 8px;font-size:11px;font-family:var(--font)}
+select:focus{outline:none;border-color:var(--accent)}
+.tw{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:600px}
+th{padding:8px 12px;text-align:left;font-size:10px;font-weight:600;color:var(--text2);background:var(--surface2);border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{color:var(--text)}th .sort-arrow{opacity:.4;margin-left:3px}
+td{padding:8px 12px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text)}
+tr:last-child td{border-bottom:none}
+tr.clickable:hover td{background:rgba(255,255,255,.025);cursor:pointer}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:500}
+.empty{text-align:center;padding:40px;color:var(--text3);font-size:12px}
+.mono{font-family:'JetBrains Mono',monospace}
+.muted{color:var(--text2)}
+.danger-text{color:var(--red)}
+.success-text{color:var(--green)}
+
+/* ── MODAL ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .15s;pointer-events:none}
+.overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:13px;width:100%;max-width:660px;max-height:92vh;display:flex;flex-direction:column;transform:translateY(8px);transition:transform .15s}
+.overlay.open .modal{transform:translateY(0)}
+.modal-wide{max-width:860px}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);flex-shrink:0}
+.modal-title{font-size:13px;font-weight:600}
+.modal-header-actions{display:flex;align-items:center;gap:8px}
+.modal-body{padding:18px 20px;overflow-y:auto;flex:1}
+.modal-footer{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-shrink:0;background:var(--surface);border-radius:0 0 13px 13px}
+.close-btn{background:none;border:none;color:var(--text2);cursor:pointer;font-size:18px;line-height:1;padding:2px 4px;border-radius:4px}
+.close-btn:hover{color:var(--text);background:var(--surface2)}
+
+/* ── FORM ── */
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group.full{grid-column:1/-1}
+.form-label{font-size:10px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.3px}
+.form-input,.form-select,.form-textarea{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:7px 10px;font-size:13px;font-family:var(--font);width:100%;transition:.15s}
+.form-input:focus,.form-select:focus,.form-textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)}
+.form-textarea{min-height:72px;resize:vertical;line-height:1.5}
+.form-section{background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:12px}
+.form-section-title{font-size:10px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.3px;margin-bottom:10px}
+.form-hint{font-size:10px;color:var(--text3);margin-top:2px}
+
+/* ── TAGS ── */
+.tag-wrap{display:flex;flex-wrap:wrap;gap:4px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:5px 8px;min-height:36px;cursor:text;transition:.15s}
+.tag-wrap:focus-within{border-color:var(--accent)}
+.tag-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:500}
+.tag-chip-remove{cursor:pointer;opacity:.6;font-size:10px;line-height:1;background:none;border:none;color:inherit;padding:0}
+.tag-chip-remove:hover{opacity:1}
+.tag-input{background:none;border:none;color:var(--text);font-size:12px;font-family:var(--font);outline:none;flex:1;min-width:80px;padding:2px 0}
+.tag-colors{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.tag-color{width:14px;height:14px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:.1s}
+.tag-color.active{border-color:#fff;transform:scale(1.15)}
+
+/* ── FL / EQ / CUSTOMER CARDS ── */
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-top:10px}
+.item-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:13px;cursor:pointer;transition:.15s;position:relative}
+.item-card:hover{border-color:var(--accent);transform:translateY(-1px)}
+.item-card-status-bar{position:absolute;top:0;left:0;right:0;height:3px;border-radius:var(--radius) var(--radius) 0 0}
+.avatar{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0}
+.avatar-sq{border-radius:9px}
+.item-name{font-size:13px;font-weight:600;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item-sub{font-size:11px;color:var(--text2)}
+.item-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:8px;border-top:1px solid var(--border);margin-top:8px}
+.stat-label{font-size:10px;color:var(--text3);margin-bottom:1px}
+.stat-value{font-size:12px;font-weight:500}
+
+/* ── PIPELINE ── */
+.pipeline-phase{margin-bottom:16px}
+.pipeline-phase-header{font-size:12px;font-weight:600;margin-bottom:6px;padding-bottom:5px;border-bottom:2px solid}
+.pipeline-cols{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.pipeline-col{flex:0 0 145px}
+.pipeline-col-header{padding:5px 9px;font-size:10px;font-weight:600;text-align:center;border-radius:6px 6px 0 0}
+.pipeline-col-body{min-height:60px;padding:5px;border:1px solid var(--border);border-top:none;border-radius:0 0 6px 6px}
+.pipeline-item{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:7px 8px;margin-bottom:4px;font-size:11px;cursor:pointer;transition:.15s}
+.pipeline-item:hover{border-color:var(--accent)}
+
+/* ── RENTAL / LOG ── */
+.rental-row{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:10px 12px;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.log-row{padding:8px 0;border-bottom:1px solid var(--border);display:flex;gap:9px}
+.log-row:last-child{border-bottom:none}
+.log-avatar{width:24px;height:24px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;flex-shrink:0;color:var(--text2)}
+.log-text{font-size:11px;margin-bottom:2px}
+.log-time{font-size:10px;color:var(--text3)}
+
+/* ── DETAIL ── */
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.detail-label{font-size:10px;color:var(--text3);margin-bottom:2px}
+.detail-value{font-size:12px;font-weight:500}
+.section-divider{font-size:10px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.cost-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px}
+.cost-row:last-child{border-bottom:none}
+
+/* ── AI ── */
+.ai-messages{overflow-y:auto;padding:10px 0;display:flex;flex-direction:column;gap:10px;max-height:380px}
+.ai-msg{max-width:85%}
+.ai-msg.user{align-self:flex-end}
+.ai-msg.bot{align-self:flex-start}
+.ai-msg .msg-label{font-size:10px;color:var(--text3);margin-bottom:2px;font-weight:500}
+.ai-msg .msg-bubble{padding:8px 12px;border-radius:8px;font-size:12px;line-height:1.6}
+.ai-msg.bot .msg-bubble{background:var(--surface2);border:1px solid var(--border)}
+.ai-msg.user .msg-bubble{background:var(--accent);color:#fff}
+.ai-input{display:flex;gap:7px;padding-top:10px;border-top:1px solid var(--border)}
+.ai-input input{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:8px 12px;font-size:12px;font-family:var(--font)}
+.ai-input input:focus{outline:none;border-color:var(--accent)}
+
+.tab-grp{display:flex;gap:3px;padding:3px;background:var(--surface2);border-radius:7px;margin-bottom:12px;width:fit-content}
+.tab-btn{padding:4px 12px;border-radius:5px;cursor:pointer;font-size:11px;font-weight:500;color:var(--text2);transition:.15s;border:none;background:transparent;font-family:var(--font)}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{background:var(--surface);color:var(--text)}
+.chart-wrap{position:relative;height:190px}
+.reminder-row{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px 12px;margin-bottom:5px;display:flex;align-items:center;gap:9px;cursor:pointer}
+.reminder-row:hover{border-color:var(--amber)}
+.flex{display:flex}.ic{align-items:center}.jb{justify-content:space-between}.g2{gap:8px}.g3{gap:12px}.wrap{flex-wrap:wrap}
+.mb2{margin-bottom:8px}.mb3{margin-bottom:12px}.mb4{margin-bottom:16px}.mt2{margin-top:8px}.mt3{margin-top:12px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN SCREEN ══ -->
+<div id="loginScreen">
+  <div class="login-logo">MIREAL <span>CRM</span></div>
+  <div class="login-sub">社内アカウント（Googleアカウント）でログインしてください</div>
+  <button id="loginBtn">
+    <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 002.38-5.88c0-.57-.05-.66-.15-1.18z"/><path fill="#34A853" d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2.01c-.72.48-1.63.77-2.7.77-2.08 0-3.84-1.4-4.47-3.29H1.83v2.07A8 8 0 008.98 17z"/><path fill="#FBBC05" d="M4.51 10.53A4.8 4.8 0 014.26 9c0-.53.09-1.04.25-1.53V5.4H1.83A8 8 0 001 9c0 1.3.31 2.53.83 3.6l2.68-2.07z"/><path fill="#EA4335" d="M8.98 4.18c1.17 0 2.23.4 3.06 1.2l2.3-2.3A8 8 0 001.83 5.4L4.5 7.47c.63-1.89 2.4-3.29 4.48-3.29z"/></svg>
+    Googleでログイン
+  </button>
+  <div id="loginError"></div>
+</div>
+
+<!-- ══ APP ROOT ══ -->
+<div id="appRoot">
+  <div class="topbar">
+    <div class="logo">MIREAL <span>CRM</span></div>
+    <div class="topbar-right">
+      <div class="live-badge"><div class="live-dot"></div><span>リアルタイム同期</span></div>
+      <div class="user-info" id="userInfo"></div>
+      <button class="btn btn-ghost btn-sm" onclick="handleLogout()">ログアウト</button>
+      <button class="btn btn-primary btn-sm" id="topAddBtn" onclick="topAdd()">+ 追加</button>
+    </div>
+  </div>
+  <div class="nav" id="mainNav">
+    <div class="nav-item active" data-tab="dashboard">ダッシュボード</div>
+    <div class="nav-item" data-tab="deals">案件一覧</div>
+    <div class="nav-item" data-tab="pipeline">パイプライン</div>
+    <div class="nav-item" data-tab="customers">顧客管理</div>
+    <div class="nav-item" data-tab="freelancers">業務委託</div>
+    <div class="nav-item" data-tab="equipment">機材管理</div>
+    <div class="nav-item" data-tab="kpi">個人KPI</div>
+    <div class="nav-item" data-tab="videos">事例動画</div>
+    <div class="nav-item" data-tab="sales">売上管理</div>
+    <div class="nav-item" data-tab="secretary">AIセクレタリー</div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="grid4" id="dashMetrics"></div>
+    <div id="statusGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:7px;margin-bottom:14px"></div>
+    <div class="grid2">
+      <div class="card"><div class="card-header"><span class="card-title">月次受注推移</span></div><div class="chart-wrap"><canvas id="monthChart"></canvas></div></div>
+      <div class="card"><div class="card-header"><span class="card-title">フェーズ別案件数</span></div><div class="chart-wrap"><canvas id="phaseChart"></canvas></div></div>
+    </div>
+    <div class="card"><div class="card-header"><span class="card-title">要対応リマインダー</span><span id="reminderCount" class="muted" style="font-size:10px"></span></div><div id="reminderList"></div></div>
+  </div>
+
+  <!-- DEALS -->
+  <div class="page" id="page-deals">
+    <div class="tc">
+      <div class="sb"><span class="sb-icon">🔍</span><input id="dealSearch" placeholder="案件名・企業・担当者..." oninput="renderDeals()"></div>
+      <select id="dealPhase" onchange="renderDeals()"><option value="">全フェーズ</option><option value="sales">営業</option><option value="production">制作</option><option value="delivery">納品</option></select>
+      <select id="dealStatus" onchange="renderDeals()"><option value="">全ステータス</option></select>
+      <select id="dealAssignee" onchange="renderDeals()"><option value="">全担当者</option></select>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr>
+          <th>優先</th><th onclick="sortBy('deals','name')">案件名</th><th>企業・担当者</th>
+          <th onclick="sortBy('deals','status')">ステータス</th>
+          <th onclick="sortBy('deals','estimate')" style="text-align:right">見積</th>
+          <th onclick="sortBy('deals','order')" style="text-align:right">受注額</th>
+          <th style="text-align:right">原価</th><th style="text-align:right">粗利</th>
+          <th onclick="sortBy('deals','assignee')">担当者</th>
+          <th onclick="sortBy('deals','lastActivity')">最終活動</th>
+        </tr></thead>
+        <tbody id="dealsTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PIPELINE -->
+  <div class="page" id="page-pipeline">
+    <div class="tc"><select id="pipeFilter" onchange="renderPipeline()"><option value="">全担当者</option></select></div>
+    <div id="pipelineBoard"></div>
+  </div>
+
+  <!-- CUSTOMERS -->
+  <div class="page" id="page-customers">
+    <div class="tc">
+      <div class="sb"><span class="sb-icon">🔍</span><input id="custSearch" placeholder="企業名・担当者名..." oninput="renderCustomers()"></div>
+      <select id="custStatusFilter" onchange="renderCustomers()"><option value="">全ステータス</option><option value="active">取引中</option><option value="prospect">見込み</option><option value="inactive">休眠</option></select>
+    </div>
+    <div class="card-grid" id="custGrid"></div>
+  </div>
+
+  <!-- FREELANCERS -->
+  <div class="page" id="page-freelancers">
+    <div class="tc">
+      <div class="sb"><span class="sb-icon">🔍</span><input id="flSearch" placeholder="名前・スキル・職種..." oninput="renderFreelancers()"></div>
+      <select id="flRoleFilter" onchange="renderFreelancers()"><option value="">全職種</option></select>
+      <select id="flStatusFilter" onchange="renderFreelancers()"><option value="">全稼働状況</option><option value="active">稼働可</option><option value="busy">稼働中</option><option value="inactive">休止</option></select>
+    </div>
+    <div class="card-grid" id="flGrid"></div>
+  </div>
+
+  <!-- EQUIPMENT -->
+  <div class="page" id="page-equipment">
+    <div class="grid4" id="eqMetrics"></div>
+    <div class="tc">
+      <div class="sb"><span class="sb-icon">🔍</span><input id="eqSearch" placeholder="機材名・型番・メーカー..." oninput="renderEquipment()"></div>
+      <select id="eqCatFilter" onchange="renderEquipment()"><option value="">全カテゴリ</option></select>
+      <select id="eqStatusFilter" onchange="renderEquipment()"><option value="">全ステータス</option><option value="available">利用可能</option><option value="rented">貸出中</option><option value="maintenance">メンテ中</option><option value="external">外部レンタル</option></select>
+    </div>
+    <div class="card mb3">
+      <div class="card-header"><span class="card-title">現在の貸出・使用状況</span><span id="activeRentalCount" style="font-size:10px;color:var(--amber)"></span></div>
+      <div id="activeRentals"></div>
+    </div>
+    <div class="card-grid" id="eqGrid"></div>
+  </div>
+
+  <!-- KPI -->
+  <div class="page" id="page-kpi">
+    <div class="flex ic jb mb3">
+      <div class="flex ic g2">
+        <select id="kpiMonth" onchange="renderKPI()"><option value="1">1月</option><option value="2">2月</option><option value="3" selected>3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12">12月</option></select>
+        <select id="kpiYear" onchange="renderKPI()"><option value="2025">2025年</option><option value="2024">2024年</option></select>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openModal('kpiModal')">KPI目標設定</button>
+    </div>
+    <div id="kpiContent"></div>
+  </div>
+
+  <!-- VIDEOS -->
+  <div class="page" id="page-videos">
+    <div class="tc">
+      <div class="sb"><span class="sb-icon">🔍</span><input id="vidSearch" placeholder="タイトル・説明..." oninput="renderVideos()"></div>
+      <select id="vidCatFilter" onchange="renderVideos()"><option value="">全カテゴリ</option></select>
+    </div>
+    <div class="flex wrap g2 mb3" id="vidTagFilters"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:12px" id="vidGrid"></div>
+  </div>
+
+  <!-- SALES -->
+  <div class="page" id="page-sales">
+    <div class="card mb3">
+      <div class="card-header"><span class="card-title">目標設定</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:8px">
+        <div class="form-group"><label class="form-label">月次目標(万円)</label><input class="form-input" id="monthTarget" type="number" value="1000" oninput="renderSales()"></div>
+        <div class="form-group"><label class="form-label">年次目標(万円)</label><input class="form-input" id="yearTarget" type="number" value="12000" oninput="renderSales()"></div>
+        <div class="form-group"><label class="form-label">表示年度</label><select class="form-select" id="salesYear" onchange="renderSales()"><option value="2025">2025年</option><option value="2024">2024年</option></select></div>
+      </div>
+    </div>
+    <div class="grid3" id="salesMetrics"></div>
+    <div class="tab-grp"><button class="tab-btn active" onclick="setSalesTab('monthly',this)">月次</button><button class="tab-btn" onclick="setSalesTab('quarterly',this)">四半期</button></div>
+    <div class="grid2">
+      <div class="card"><div class="card-header"><span class="card-title" id="salesChartTitle">月次売上 vs 目標</span></div><div class="chart-wrap" style="height:220px"><canvas id="salesChart"></canvas></div></div>
+      <div class="card"><div class="card-header"><span class="card-title">担当者別受注</span></div><div class="chart-wrap" style="height:220px"><canvas id="assigneeChart"></canvas></div></div>
+    </div>
+    <div class="card mt3"><div class="card-header"><span class="card-title">月次達成率</span></div><div id="achievementBars"></div></div>
+  </div>
+
+  <!-- SECRETARY -->
+  <div class="page" id="page-secretary">
+    <div style="display:grid;grid-template-columns:1fr 280px;gap:12px">
+      <div class="card" style="display:flex;flex-direction:column;height:calc(100vh - 160px)">
+        <div class="card-header"><span class="card-title">AIセクレタリー</span><span style="font-size:10px;color:var(--green)">● オンライン</span></div>
+        <div class="ai-messages" id="aiMessages"></div>
+        <div class="ai-input">
+          <input id="aiInput" placeholder="案件・機材・業務委託について何でも..." onkeydown="if(event.key==='Enter')sendAI()">
+          <button class="btn btn-primary btn-sm" onclick="sendAI()">送信</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="card">
+          <div class="card-header"><span class="card-title">クイックアクション</span></div>
+          <div style="display:flex;flex-direction:column;gap:5px">
+            <button class="btn btn-ghost btn-sm" style="text-align:left;justify-content:flex-start" onclick="aiQ('停滞中の案件をリストアップして対応策を提案して')">停滞案件チェック</button>
+            <button class="btn btn-ghost btn-sm" style="text-align:left;justify-content:flex-start" onclick="aiQ('今月の売上・原価・粗利の進捗を教えて')">売上・利益進捗</button>
+            <button class="btn btn-ghost btn-sm" style="text-align:left;justify-content:flex-start" onclick="aiQ('現在貸出中の機材と返却予定日を一覧にして')">機材貸出状況</button>
+            <button class="btn btn-ghost btn-sm" style="text-align:left;justify-content:flex-start" onclick="aiQ('稼働可能なフリーランサーをスキル別に教えて')">稼働可能メンバー</button>
+            <button class="btn btn-ghost btn-sm" style="text-align:left;justify-content:flex-start" onclick="aiQ('チームKPI達成状況をサマリーして')">KPIサマリー</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">リマインドメール作成</span></div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <select class="form-select" id="reminderDealSel" style="font-size:11px"></select>
+            <input class="form-input" id="reminderEmailInput" placeholder="送信先メール" style="font-size:11px">
+            <button class="btn btn-primary btn-sm" onclick="sendReminder()">メール文案を作成</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODALS ══ -->
+
+<!-- DEAL MODAL -->
+<div class="overlay" id="dealModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="dealModalTitle">新規案件</span>
+      <div class="modal-header-actions">
+        <button class="close-btn" onclick="closeModal('dealModal')" title="閉じる">✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group full"><label class="form-label">案件名 *</label><input class="form-input" id="dm-name" placeholder="例: 新商品プロモーション動画制作"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">フェーズ</label>
+          <select class="form-select" id="dm-phase" onchange="updateDealStatusOptions()">
+            <option value="sales">営業</option><option value="production">制作</option><option value="delivery">納品</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">ステータス</label><select class="form-select" id="dm-status"></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">優先度</label>
+          <select class="form-select" id="dm-priority">
+            <option value="high">高</option><option value="mid" selected>中</option><option value="low">低</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">自社担当者</label><input class="form-input" id="dm-assignee" placeholder="例: 田中太郎"></div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">クライアント情報</div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">企業名 *</label><input class="form-input" id="dm-client-company" placeholder="例: 株式会社〇〇"></div>
+          <div class="form-group"><label class="form-label">担当者名</label><input class="form-input" id="dm-client-contact" placeholder="例: 山田 花子"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">役職</label><input class="form-input" id="dm-client-title" placeholder="例: マーケティング部長"></div>
+          <div class="form-group"><label class="form-label">部署</label><input class="form-input" id="dm-client-dept" placeholder="例: マーケティング部"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">メールアドレス</label><input class="form-input" id="dm-client-email" type="email" placeholder="例: yamada@example.co.jp"></div>
+          <div class="form-group"><label class="form-label">電話番号</label><input class="form-input" id="dm-client-phone" placeholder="例: 03-1234-5678"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">見積額（万円）</label><input class="form-input" id="dm-estimate" type="number" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">受注額（万円）</label><input class="form-input" id="dm-order" type="number" placeholder="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">クロージング予定日</label><input class="form-input" id="dm-closeDate" type="date"></div>
+        <div class="form-group"><label class="form-label" style="opacity:0">-</label></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full"><label class="form-label">メモ</label><textarea class="form-textarea" id="dm-memo" placeholder="案件の詳細、進捗メモ、注意事項など..."></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('dealModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveDeal()">💾 保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- DEAL DETAIL MODAL -->
+<div class="overlay" id="dealDetailModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <span class="modal-title" id="dealDetailTitle">案件詳細</span>
+      <div class="modal-header-actions">
+        <button class="btn btn-ghost btn-sm" onclick="editCurrentDeal()">✏️ 編集</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCurrentDeal()">🗑 削除</button>
+        <button class="close-btn" onclick="closeModal('dealDetailModal')">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="dealDetailBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('dealDetailModal')">← 一覧に戻る</button>
+      <button class="btn btn-primary" onclick="editCurrentDeal()">✏️ この案件を編集</button>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOMER MODAL -->
+<div class="overlay" id="custModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="custModalTitle">新規顧客</span>
+      <button class="close-btn" onclick="closeModal('custModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">企業名 *</label><input class="form-input" id="cm-name" placeholder="例: 株式会社〇〇"></div>
+        <div class="form-group"><label class="form-label">業種</label><input class="form-input" id="cm-industry" placeholder="例: 食品・製造・IT"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">担当者名</label><input class="form-input" id="cm-contact" placeholder="例: 鈴木 一郎"></div>
+        <div class="form-group"><label class="form-label">役職</label><input class="form-input" id="cm-title" placeholder="例: 広報部長"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">メール</label><input class="form-input" id="cm-email" type="email"></div>
+        <div class="form-group"><label class="form-label">電話</label><input class="form-input" id="cm-phone"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">ステータス</label>
+          <select class="form-select" id="cm-status"><option value="active">取引中</option><option value="prospect">見込み</option><option value="inactive">休眠</option></select>
+        </div>
+        <div class="form-group"><label class="form-label">自社担当</label><input class="form-input" id="cm-assignee"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full">
+          <label class="form-label">タグ</label>
+          <div class="tag-wrap" id="custTagWrap" onclick="document.getElementById('custTagInput').focus()">
+            <input class="tag-input" id="custTagInput" placeholder="タグを入力してEnterで追加...">
+          </div>
+          <div class="tag-colors" id="custTagColors"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full"><label class="form-label">メモ</label><textarea class="form-textarea" id="cm-memo" placeholder="取引の経緯、特記事項など..."></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('custModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveCustomer()">💾 保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- FREELANCER MODAL -->
+<div class="overlay" id="flModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <span class="modal-title" id="flModalTitle">業務委託メンバー登録</span>
+      <button class="close-btn" onclick="closeModal('flModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">名前 *</label><input class="form-input" id="fl-name" placeholder="例: 松田 拓海"></div>
+        <div class="form-group"><label class="form-label">メインの職種</label>
+          <select class="form-select" id="fl-role">
+            <option>ディレクター</option><option>カメラマン</option><option>動画エディター</option>
+            <option>映像作家</option><option>グラフィックデザイナー</option><option>モーショングラファー</option>
+            <option>音楽・効果音</option><option>ナレーター</option><option>スタイリスト</option>
+            <option>ヘアメイク</option><option>フォトグラファー</option><option>その他</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">メール</label><input class="form-input" id="fl-email" type="email"></div>
+        <div class="form-group"><label class="form-label">電話</label><input class="form-input" id="fl-phone"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">標準単価（万円/案件）</label><input class="form-input" id="fl-rate" type="number" placeholder="例: 15"></div>
+        <div class="form-group"><label class="form-label">稼働状況</label>
+          <select class="form-select" id="fl-avail"><option value="active">稼働可</option><option value="busy">稼働中（空きあり）</option><option value="inactive">休止</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full">
+          <label class="form-label">スキル・対応可能職種</label>
+          <div class="tag-wrap" id="flSkillWrap" onclick="document.getElementById('flSkillInput').focus()">
+            <input class="tag-input" id="flSkillInput" placeholder="スキルを入力してEnterで追加（例: 4K撮影・ドローン・Premiere）...">
+          </div>
+          <div class="tag-colors" id="flSkillColors"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">ポートフォリオURL</label><input class="form-input" id="fl-portfolio" type="url" placeholder="https://..."></div>
+        <div class="form-group"><label class="form-label">SNS / プロフィールURL</label><input class="form-input" id="fl-sns" placeholder="https://instagram.com/..."></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full"><label class="form-label">ポートフォリオ画像URL（サムネイル用）</label><input class="form-input" id="fl-thumb" type="url" placeholder="https://...（画像の直リンク）"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full"><label class="form-label">プロフィール・備考</label><textarea class="form-textarea" id="fl-bio" placeholder="得意ジャンル、使用機材、稼働エリア、過去実績など..."></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('flModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveFreelancer()">💾 保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- FREELANCER DETAIL MODAL -->
+<div class="overlay" id="flDetailModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <span class="modal-title" id="flDetailTitle">メンバー詳細</span>
+      <div class="modal-header-actions">
+        <button class="btn btn-ghost btn-sm" onclick="editCurrentFL()">✏️ 編集</button>
+        <button class="btn btn-ghost btn-sm" onclick="openDispatchFromFL()">📋 発注登録</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCurrentFL()">🗑 削除</button>
+        <button class="close-btn" onclick="closeModal('flDetailModal')">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="flDetailBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('flDetailModal')">← 一覧に戻る</button>
+      <button class="btn btn-primary" onclick="editCurrentFL()">✏️ 編集する</button>
+    </div>
+  </div>
+</div>
+
+<!-- DISPATCH MODAL -->
+<div class="overlay" id="dispatchModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">業務委託発注を登録</span>
+      <button class="close-btn" onclick="closeModal('dispatchModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">業務委託メンバー *</label><select class="form-select" id="disp-fl"></select></div>
+        <div class="form-group"><label class="form-label">対象案件 *</label><select class="form-select" id="disp-deal"></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">発注金額（万円）</label><input class="form-input" id="disp-amount" type="number" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">発注内容</label><input class="form-input" id="disp-desc" placeholder="例: 撮影2日間・カラーグレーディング"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">発注日</label><input class="form-input" id="disp-date" type="date"></div>
+        <div class="form-group"><label class="form-label">支払予定日</label><input class="form-input" id="disp-paydate" type="date"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">支払状況</label>
+          <select class="form-select" id="disp-paid"><option value="unpaid">未払い</option><option value="paid">支払済</option></select>
+        </div>
+        <div class="form-group"><label class="form-label">備考</label><input class="form-input" id="disp-note" placeholder="備考・メモ"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('dispatchModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveDispatch()">💾 発注を登録する</button>
+    </div>
+  </div>
+</div>
+
+<!-- EQUIPMENT MODAL -->
+<div class="overlay" id="eqModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <span class="modal-title" id="eqModalTitle">機材を登録</span>
+      <button class="close-btn" onclick="closeModal('eqModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">機材名 *</label><input class="form-input" id="eq-name" placeholder="例: Sony FX6"></div>
+        <div class="form-group"><label class="form-label">カテゴリ</label>
+          <select class="form-select" id="eq-category">
+            <option>カメラ本体</option><option>レンズ</option><option>三脚・リグ</option>
+            <option>照明機材</option><option>音声機材</option><option>ドローン</option>
+            <option>ストレージ・記録</option><option>モニター・モニタリング</option>
+            <option>スタビライザー</option><option>PC・編集機材</option><option>その他</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">メーカー</label><input class="form-input" id="eq-maker" placeholder="例: Sony"></div>
+        <div class="form-group"><label class="form-label">型番・モデル名</label><input class="form-input" id="eq-model" placeholder="例: ILME-FX6VK"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">シリアル番号</label><input class="form-input" id="eq-serial" placeholder="例: SN-12345678"></div>
+        <div class="form-group"><label class="form-label">ステータス</label>
+          <select class="form-select" id="eq-status"><option value="available">利用可能</option><option value="rented">貸出中</option><option value="maintenance">メンテナンス中</option><option value="external">外部レンタル中</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">購入価格（万円）</label><input class="form-input" id="eq-purchasePrice" type="number" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">購入日</label><input class="form-input" id="eq-purchaseDate" type="date"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">外部レンタル費（円/日）</label><input class="form-input" id="eq-rentalFee" type="number" placeholder="例: 30000"></div>
+        <div class="form-group"><label class="form-label">保証期限</label><input class="form-input" id="eq-warrantyDate" type="date"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">保管場所</label><input class="form-input" id="eq-location" placeholder="例: スタジオA・ラック3段目"></div>
+        <div class="form-group"><label class="form-label">管理担当者</label><input class="form-input" id="eq-manager" placeholder="例: 田中太郎"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full"><label class="form-label">メモ・特記事項</label><textarea class="form-textarea" id="eq-memo" placeholder="傷の状況、付属品、注意事項など..."></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('eqModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveEquipment()">💾 保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- EQUIPMENT DETAIL MODAL -->
+<div class="overlay" id="eqDetailModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <span class="modal-title" id="eqDetailTitle">機材詳細</span>
+      <div class="modal-header-actions">
+        <button class="btn btn-ghost btn-sm" onclick="editCurrentEq()">✏️ 編集</button>
+        <button class="btn btn-warn btn-sm" onclick="openRentalFromEq()">📤 貸出登録</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCurrentEq()">🗑 削除</button>
+        <button class="close-btn" onclick="closeModal('eqDetailModal')">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="eqDetailBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('eqDetailModal')">← 一覧に戻る</button>
+      <button class="btn btn-warn" onclick="openRentalFromEq()">📤 貸出を登録する</button>
+    </div>
+  </div>
+</div>
+
+<!-- RENTAL MODAL -->
+<div class="overlay" id="rentalModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">機材貸出・使用登録</span>
+      <button class="close-btn" onclick="closeModal('rentalModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group full"><label class="form-label">機材</label><input class="form-input" id="rental-eqName" readonly style="color:var(--text2)"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">貸出種別</label>
+          <select class="form-select" id="rental-type" onchange="toggleRentalType()">
+            <option value="internal">社内使用（案件紐付け）</option>
+            <option value="external">外部レンタル（費用発生）</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">貸出先 / 使用者 *</label><input class="form-input" id="rental-to" placeholder="例: 田中太郎 / 撮影班"></div>
+      </div>
+      <div id="rentalDealRow" class="form-row">
+        <div class="form-group full"><label class="form-label">紐付け案件</label><select class="form-select" id="rental-deal"></select></div>
+      </div>
+      <div id="rentalCostRow" class="form-row hidden">
+        <div class="form-group"><label class="form-label">レンタル費用（円/日）</label><input class="form-input" id="rental-cost" type="number" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">レンタル会社</label><input class="form-input" id="rental-vendor" placeholder="例: 東京カメラレンタル"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">貸出日 *</label><input class="form-input" id="rental-start" type="date"></div>
+        <div class="form-group"><label class="form-label">返却予定日 *</label><input class="form-input" id="rental-end" type="date"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full"><label class="form-label">備考</label><input class="form-input" id="rental-note" placeholder="使用目的、注意事項など..."></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('rentalModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveRental()">📤 貸出を登録する</button>
+    </div>
+  </div>
+</div>
+
+<!-- KPI MODAL -->
+<div class="overlay" id="kpiModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <span class="modal-title">KPI目標・実績を設定</span>
+      <button class="close-btn" onclick="closeModal('kpiModal')">✕</button>
+    </div>
+    <div class="modal-body" id="kpiModalBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('kpiModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveKPI()">💾 保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- VIDEO MODAL -->
+<div class="overlay" id="vidModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <span class="modal-title" id="vidModalTitle">事例動画を追加</span>
+      <button class="close-btn" onclick="closeModal('vidModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group full"><label class="form-label">タイトル *</label><input class="form-input" id="vm-title" placeholder="例: 株式会社〇〇 ブランド動画事例"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full">
+          <label class="form-label">YouTube / Vimeo URL</label>
+          <input class="form-input" id="vm-url" oninput="previewVideo()" placeholder="https://www.youtube.com/watch?v=...">
+        </div>
+      </div>
+      <div id="vidPreviewWrap" class="hidden" style="margin-bottom:12px">
+        <div style="position:relative;padding-top:56.25%;border-radius:8px;overflow:hidden;background:var(--surface2)">
+          <iframe id="vidPreviewFrame" style="position:absolute;inset:0;width:100%;height:100%;border:none" allowfullscreen></iframe>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">カテゴリ</label><input class="form-input" id="vm-cat" placeholder="例: 製造業・SaaS・食品"></div>
+        <div class="form-group"><label class="form-label">クライアント企業名</label><input class="form-input" id="vm-company"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full">
+          <label class="form-label">タグ</label>
+          <div class="tag-wrap" id="vidTagWrap" onclick="document.getElementById('vidTagInput').focus()">
+            <input class="tag-input" id="vidTagInput" placeholder="タグを入力してEnterで追加（例: DX・BtoB・成約事例）...">
+          </div>
+          <div class="tag-colors" id="vidTagColors"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full"><label class="form-label">説明・活用ポイント</label><textarea class="form-textarea" id="vm-desc" placeholder="この事例のポイント、提案時の活用シーン..."></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('vidModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveVideo()">💾 保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- VIDEO DETAIL MODAL -->
+<div class="overlay" id="vidDetailModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <span class="modal-title" id="vidDetailTitle">動画詳細</span>
+      <div class="modal-header-actions">
+        <button class="btn btn-ghost btn-sm" onclick="editCurrentVid()">✏️ 編集</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCurrentVid()">🗑 削除</button>
+        <button class="close-btn" onclick="closeModal('vidDetailModal')">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="vidDetailBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('vidDetailModal')">← 一覧に戻る</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════════════
+// FIREBASE SETUP
+// ここに実際のFirebase設定値を入力する
+// ═══════════════════════════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyDH86oOdauj7tgy8wpv7m4RCXTmY_cEnlQ",
+  authDomain: "mireal-crm.firebaseapp.com",
+  projectId: "mireal-crm",
+  storageBucket: "mireal-crm.firebasestorage.app",
+  messagingSenderId: "694936785968",
+  appId: "1:694936785968:web:8d200048c959641ebc09f5",
+  measurementId: "G-NJ5H7M3C24"
+}
+// 許可するメールドメイン（空配列の場合は全員許可）
+const ALLOWED_DOMAINS = [] // 例: ['mireal.co.jp', 'mireal.jp']
+
+// Firebase SDK
+const FB_SDK = 'https://www.gstatic.com/firebasejs/10.8.0'
+
+// ─── Firebase初期化（非同期） ────────────────────────────────
+let db, auth, googleProvider
+let firebaseReady = false
+
+async function initFirebase() {
+  try {
+    const { initializeApp } = await import(`${FB_SDK}/firebase-app.js`)
+    const { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp } = await import(`${FB_SDK}/firebase-firestore.js`)
+    const { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } = await import(`${FB_SDK}/firebase-auth.js`)
+
+    const app = initializeApp(FIREBASE_CONFIG)
+    db = getFirestore(app)
+    auth = getAuth(app)
+    googleProvider = new GoogleAuthProvider()
+    googleProvider.setCustomParameters({ prompt: 'select_account' })
+
+    // Firestore操作関数をグローバルに保持
+    window._fb = { collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp }
+
+    firebaseReady = true
+
+    // 認証状態を監視
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        // ドメインチェック
+        if (ALLOWED_DOMAINS.length > 0) {
+          const domain = user.email.split('@')[1]
+          if (!ALLOWED_DOMAINS.includes(domain)) {
+            await signOut(auth)
+            showLoginError(`このアカウント（${user.email}）はアクセス権限がありません。\n社内アカウントでログインしてください。`)
+            return
+          }
+        }
+        showApp(user)
+        subscribeAll()
+      } else {
+        showLogin()
+      }
+    })
+
+    // ログインボタン
+    document.getElementById('loginBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('loginBtn')
+      btn.disabled = true
+      btn.textContent = 'ログイン中...'
+      document.getElementById('loginError').style.display = 'none'
+      try {
+        await signInWithPopup(auth, googleProvider)
+      } catch (e) {
+        showLoginError(e.message || 'ログインに失敗しました')
+        btn.disabled = false
+        btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 002.38-5.88c0-.57-.05-.66-.15-1.18z"/><path fill="#34A853" d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2.01c-.72.48-1.63.77-2.7.77-2.08 0-3.84-1.4-4.47-3.29H1.83v2.07A8 8 0 008.98 17z"/><path fill="#FBBC05" d="M4.51 10.53A4.8 4.8 0 014.26 9c0-.53.09-1.04.25-1.53V5.4H1.83A8 8 0 001 9c0 1.3.31 2.53.83 3.6l2.68-2.07z"/><path fill="#EA4335" d="M8.98 4.18c1.17 0 2.23.4 3.06 1.2l2.3-2.3A8 8 0 001.83 5.4L4.5 7.47c.63-1.89 2.4-3.29 4.48-3.29z"/></svg> Googleでログイン`
+      }
+    })
+
+    window.handleLogout = async () => {
+      if (confirm('ログアウトしますか？')) await signOut(auth)
+    }
+
+  } catch (e) {
+    console.error('Firebase init error:', e)
+    // Firebase未設定時はデモモードで動作
+    console.warn('Firebase未設定: デモモード（localStorageを使用）で動作します')
+    initDemoMode()
+  }
+}
+
+function showLoginError(msg) {
+  const el = document.getElementById('loginError')
+  el.textContent = msg
+  el.style.display = 'block'
+}
+
+function showLogin() {
+  document.getElementById('loginScreen').style.display = 'flex'
+  document.getElementById('appRoot').style.display = 'none'
+}
+
+function showApp(user) {
+  document.getElementById('loginScreen').style.display = 'none'
+  document.getElementById('appRoot').style.display = 'block'
+  // ユーザー情報表示
+  const info = document.getElementById('userInfo')
+  info.innerHTML = user.photoURL
+    ? `<img class="user-avatar" src="${user.photoURL}" alt=""><span class="user-name">${user.displayName || user.email}</span>`
+    : `<span class="user-name">${user.displayName || user.email}</span>`
+  currentUser = user
+  if (!appInitialized) { initApp(); appInitialized = true }
+}
+
+// Firestoreリアルタイムリスナー
+let unsubFns = []
+function subscribeAll() {
+  unsubFns.forEach(fn => fn())
+  unsubFns = []
+  const { collection, onSnapshot, query, orderBy } = window._fb
+  const pairs = [
+    ['deals', 'lastActivity', data => { deals = data; scheduleRender() }],
+    ['customers', 'lastContact', data => { customers = data; scheduleRender() }],
+    ['freelancers', 'createdAt', data => { freelancers = data; scheduleRender() }],
+    ['dispatches', 'date', data => { dispatches = data; scheduleRender() }],
+    ['equipment', 'createdAt', data => { equipment = data; scheduleRender() }],
+    ['rentals', 'start', data => { rentals = data; scheduleRender() }],
+    ['videos', 'createdAt', data => { videos = data; scheduleRender() }],
+    ['kpi', 'createdAt', data => { kpiList = data; kpiData = {}; data.forEach(k => { if(k.member) kpiData[k.member] = k }); scheduleRender() }],
+  ]
+  for (const [col, order, setter] of pairs) {
+    try {
+      const q = query(collection(db, col), orderBy(order, 'desc'))
+      unsubFns.push(onSnapshot(q, snap => setter(snap.docs.map(d => ({ id: d.id, ...d.data() }))), () => {}))
+    } catch(e) {}
+  }
+}
+
+let renderTimer = null
+function scheduleRender() {
+  if (renderTimer) clearTimeout(renderTimer)
+  renderTimer = setTimeout(renderAll, 60)
+}
+
+// DB操作
+async function dbSave(col, id, data) {
+  if (firebaseReady) {
+    const { doc, setDoc, serverTimestamp } = window._fb
+    await setDoc(doc(db, col, id), { ...data, updatedAt: serverTimestamp() }, { merge: true })
+  } else {
+    // デモモード: localStorage
+    const store = JSON.parse(localStorage.getItem('mireal_' + col) || '[]')
+    const idx = store.findIndex(x => x.id === id)
+    if (idx >= 0) store[idx] = { ...store[idx], ...data }
+    else store.unshift({ ...data, id })
+    localStorage.setItem('mireal_' + col, JSON.stringify(store))
+    loadDemoData()
+    scheduleRender()
+  }
+}
+async function dbDelete(col, id) {
+  if (firebaseReady) {
+    const { doc, deleteDoc } = window._fb
+    await deleteDoc(doc(db, col, id))
+  } else {
+    const store = JSON.parse(localStorage.getItem('mireal_' + col) || '[]').filter(x => x.id !== id)
+    localStorage.setItem('mireal_' + col, JSON.stringify(store))
+    loadDemoData()
+    scheduleRender()
+  }
+}
+
+// デモモード（Firebase未設定時）
+function initDemoMode() {
+  document.getElementById('loginScreen').style.display = 'none'
+  document.getElementById('appRoot').style.display = 'block'
+  document.getElementById('userInfo').innerHTML = '<span class="user-name" style="color:var(--amber)">デモモード</span>'
+  window.handleLogout = () => { if(confirm('リロードしてデモをリセットしますか？')) location.reload() }
+  currentUser = { displayName: 'デモユーザー', email: 'demo@example.com' }
+  loadDemoData()
+  if (!appInitialized) { initApp(); appInitialized = true }
+}
+
+function loadDemoData() {
+  const COLS = ['deals','customers','freelancers','dispatches','equipment','rentals','videos','kpi']
+  for (const col of COLS) {
+    const stored = localStorage.getItem('mireal_' + col)
+    if (stored) {
+      const data = JSON.parse(stored)
+      if (col === 'deals') deals = data
+      else if (col === 'customers') customers = data
+      else if (col === 'freelancers') freelancers = data
+      else if (col === 'dispatches') dispatches = data
+      else if (col === 'equipment') equipment = data
+      else if (col === 'rentals') rentals = data
+      else if (col === 'videos') videos = data
+      else if (col === 'kpi') { kpiList = data; kpiData = {}; data.forEach(k => { if(k.member) kpiData[k.member] = k }) }
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// APP STATE & CONFIG
+// ═══════════════════════════════════════════════════════════════
+let currentUser = null
+let appInitialized = false
+let deals = [], customers = [], freelancers = [], dispatches = []
+let equipment = [], rentals = [], videos = [], kpiData = {}, kpiList = []
+let currentDealId = null, currentFLId = null, currentEqId = null, currentVidId = null, currentRentalEqId = null
+let editingDealId = null, editingCustId = null, editingFLId = null, editingEqId = null, editingVidId = null
+let custTags = [], flSkills = [], vidTags = []
+let dealSortKey = 'lastActivity', dealSortDir = -1
+let activeVidTags = [], salesTabMode = 'monthly'
+let mChart = null, phChart = null, slChart = null, asgChart = null
+let aiHistory = [], welcomeAdded = false
+let currentTab = 'dashboard'
+
+const PHASES = {
+  sales:      { label: '営業', color: '#8b5cf6', statuses: { inquiry: '引き合い', meeting: '商談中', proposal: '提案中', negotiation: '交渉中', won: '受注', lost: '失注' }},
+  production: { label: '制作', color: '#f97316', statuses: { prep: '企画・構成', shooting: '撮影中', editing: '編集中', review: 'クライアント確認', revision: '修正対応' }},
+  delivery:   { label: '納品', color: '#22c5a0', statuses: { delivery: '納品', invoice: '請求中', complete: '完了', stalled: '停滞' }},
+}
+const PHASE_STATUSES = {
+  sales: ['inquiry','meeting','proposal','negotiation','won','lost'],
+  production: ['prep','shooting','editing','review','revision'],
+  delivery: ['delivery','invoice','complete','stalled'],
+}
+const STATUS_COLOR = {
+  inquiry:'#94a3b8',meeting:'#a78bfa',proposal:'#fbbf24',negotiation:'#60a5fa',won:'#4ade80',lost:'#f87171',
+  prep:'#22d3ee',shooting:'#fb923c',editing:'#f472b6',review:'#fbbf24',revision:'#fca5a5',
+  delivery:'#c4b5fd',invoice:'#86efac',complete:'#4ade80',stalled:'#94a3b8'
+}
+function getStatusLabel(s) {
+  for (const ph of Object.values(PHASES)) if (ph.statuses[s]) return ph.statuses[s]
+  return s
+}
+function getStatusPhase(s) {
+  for (const [k, ph] of Object.entries(PHASES)) if (ph.statuses[s]) return k
+  return 'sales'
+}
+const EQ_STATUS = {
+  available:   { label: '利用可能', color: '#22c5a0' },
+  rented:      { label: '貸出中', color: '#f5a623' },
+  maintenance: { label: 'メンテ中', color: '#e25555' },
+  external:    { label: '外部レンタル', color: '#8b5cf6' },
+}
+const EQ_ICON = { 'カメラ本体':'🎥','レンズ':'🔭','三脚・リグ':'🦅','照明機材':'💡','音声機材':'🎙️','ドローン':'🚁','ストレージ・記録':'💾','モニター・モニタリング':'🖥️','スタビライザー':'📡','PC・編集機材':'💻','その他':'📦' }
+const TAG_COLORS = ['#60a5fa','#4ade80','#fbbf24','#f87171','#a78bfa','#fb923c','#34d399','#f472b6','#94a3b8']
+const TAG_BG = c => ({ '#60a5fa':'rgba(96,165,250,.15)','#4ade80':'rgba(74,222,128,.15)','#fbbf24':'rgba(251,191,36,.15)','#f87171':'rgba(248,113,113,.15)','#a78bfa':'rgba(167,139,250,.15)','#fb923c':'rgba(251,146,60,.15)','#34d399':'rgba(52,211,153,.15)','#f472b6':'rgba(244,114,182,.15)','#94a3b8':'rgba(148,163,184,.15)' })[c] || 'rgba(148,163,184,.15)'
+const ROLE_COLORS = ['#3b6ef5','#8b5cf6','#22c5a0','#f5a623','#e25555','#ec4899','#f97316','#06b6d4']
+const avatarColor = n => ROLE_COLORS[(n || '?').charCodeAt(0) % ROLE_COLORS.length]
+const initials = n => (n || '?').slice(0, 2)
+const nowStr = () => new Date().toISOString().slice(0, 10)
+const dealCost = d => dispatches.filter(dp => dp.dealId === d.id).reduce((a, dp) => a + (dp.amount || 0), 0)
+const dealGP = d => (d.order || 0) - dealCost(d)
+
+// SAMPLE DATA for demo
+const SAMPLE = {
+  deals: [
+    { id:'d1', name:'新商品プロモーション動画', phase:'production', status:'editing', priority:'high', client:{ company:'株式会社ビューティーブランド', contact:'佐々木 彩', email:'sasaki@beauty.co.jp', phone:'03-1234-5678', title:'マーケティング部長', dept:'マーケティング部' }, estimate:350, order:320, assignee:'田中太郎', closeDate:'2025-03-20', memo:'3分尺×2本。修正2回まで。', logs:[{ author:'田中', text:'撮影完了。編集着手。', time:'2025-01-18 10:00' }], lastActivity:'2025-01-18', createdAt:'2024-12-01' },
+    { id:'d2', name:'企業VP制作', phase:'sales', status:'proposal', priority:'high', client:{ company:'大手製造株式会社', contact:'中村 誠', email:'nakamura@seizo.co.jp', phone:'06-2345-6789', title:'広報室長', dept:'広報室' }, estimate:800, order:0, assignee:'佐藤花子', closeDate:'2025-04-15', memo:'5分尺。英語字幕対応。競合あり。', logs:[{ author:'佐藤', text:'提案書提出。2週間以内に回答予定。', time:'2025-01-15 14:00' }], lastActivity:'2025-01-15', createdAt:'2024-12-10' },
+    { id:'d3', name:'採用動画シリーズ(3本)', phase:'delivery', status:'complete', priority:'mid', client:{ company:'ITスタートアップ株式会社', contact:'山本 健', email:'yamamoto@startup.co.jp', phone:'03-3456-7890', title:'人事部長', dept:'人事部' }, estimate:500, order:480, assignee:'鈴木健二', closeDate:'2025-01-31', memo:'採用サイト掲載用。', logs:[{ author:'鈴木', text:'納品・請求済み。完了。', time:'2025-01-20 16:00' }], lastActivity:'2025-01-20', createdAt:'2024-10-01' },
+    { id:'d4', name:'SNS広告動画(15秒×5本)', phase:'production', status:'review', priority:'mid', client:{ company:'アパレルブランド合同会社', contact:'高橋 なな', email:'takahashi@apparel.co.jp', phone:'03-4567-8901', title:'デジタルマーケ担当', dept:'マーケ部' }, estimate:200, order:200, assignee:'高橋裕子', closeDate:'2025-02-15', memo:'縦型・正方形両対応。', logs:[], lastActivity:'2025-01-17', createdAt:'2024-12-20' },
+    { id:'d5', name:'工場見学ドキュメンタリー', phase:'sales', status:'stalled', priority:'high', client:{ company:'食品メーカー株式会社', contact:'伊藤 隆', email:'ito@food.co.jp', phone:'052-5678-9012', title:'PR担当', dept:'広報部' }, estimate:600, order:0, assignee:'山田次郎', closeDate:'2025-03-31', memo:'2ヶ月返答なし。予算凍結の可能性。', logs:[{ author:'山田', text:'11月提案後、返答なし。', time:'2024-11-25 09:00' }], lastActivity:'2024-11-25', createdAt:'2024-09-01' },
+  ],
+  customers: [
+    { id:'c1', name:'株式会社ビューティーブランド', industry:'化粧品・美容', contact:'佐々木 彩', title:'マーケティング部長', email:'sasaki@beauty.co.jp', phone:'03-1234-5678', status:'active', assignee:'田中太郎', tags:[{ text:'リピーター', color:'#4ade80' },{ text:'SNS広告', color:'#60a5fa' }], memo:'年複数本発注。予算感OK。', lastContact:'2025-01-18', createdAt:'2023-06-01' },
+    { id:'c2', name:'大手製造株式会社', industry:'製造業', contact:'中村 誠', title:'広報室長', email:'nakamura@seizo.co.jp', phone:'06-2345-6789', status:'prospect', assignee:'佐藤花子', tags:[{ text:'大型案件', color:'#fbbf24' },{ text:'英語対応', color:'#a78bfa' }], memo:'意思決定に時間かかる。', lastContact:'2025-01-15', createdAt:'2024-12-10' },
+  ],
+  freelancers: [
+    { id:'f1', name:'松田 拓海', role:'カメラマン', email:'matsuda@cam.jp', phone:'090-1111-2222', rate:18, availability:'active', skills:[{ text:'4K撮影', color:'#60a5fa' },{ text:'ドローン', color:'#4ade80' },{ text:'スタジオ', color:'#a78bfa' }], portfolio:'', sns:'', thumb:'', bio:'商品撮影・ドキュメンタリー得意。東京・大阪対応可。', createdAt:'2024-06-01' },
+    { id:'f2', name:'橋本 さくら', role:'動画エディター', email:'hashimoto@edit.jp', phone:'090-3333-4444', rate:12, availability:'busy', skills:[{ text:'Premiere', color:'#fb923c' },{ text:'After Effects', color:'#f87171' },{ text:'カラグレ', color:'#34d399' }], portfolio:'', sns:'', thumb:'', bio:'CM・SNS広告の編集実績多数。', createdAt:'2024-08-01' },
+    { id:'f3', name:'川村 大輝', role:'ディレクター', email:'kawamura@dir.jp', phone:'090-5555-6666', rate:25, availability:'active', skills:[{ text:'企画', color:'#a78bfa' },{ text:'脚本', color:'#60a5fa' },{ text:'演出', color:'#fbbf24' }], portfolio:'', sns:'', thumb:'', bio:'TV・WEB問わず幅広いディレクション経験。', createdAt:'2024-10-01' },
+  ],
+  dispatches: [
+    { id:'dp1', freelancerId:'f1', dealId:'d1', amount:18, desc:'1日撮影(スタジオ)', date:'2025-01-10', paydate:'2025-02-10', paid:'unpaid', note:'' },
+    { id:'dp2', freelancerId:'f2', dealId:'d1', amount:10, desc:'編集・カラグレ', date:'2025-01-18', paydate:'2025-02-18', paid:'unpaid', note:'' },
+  ],
+  equipment: [
+    { id:'e1', name:'Sony FX6', category:'カメラ本体', maker:'Sony', model:'ILME-FX6VK', serial:'SN-FX6-001', status:'available', purchasePrice:55, purchaseDate:'2023-03-15', rentalFee:30000, warrantyDate:'2026-03-14', location:'スタジオA・ラック1段目', manager:'田中太郎', memo:'主力カメラ。4K 120fps対応。', createdAt:'2023-03-15' },
+    { id:'e2', name:'Sony FX3', category:'カメラ本体', maker:'Sony', model:'ILME-FX3', serial:'SN-FX3-002', status:'rented', purchasePrice:42, purchaseDate:'2023-08-01', rentalFee:20000, warrantyDate:'2026-07-31', location:'スタジオA・ラック1段目', manager:'田中太郎', memo:'サブカメラ。', createdAt:'2023-08-01' },
+    { id:'e3', name:'DJI Inspire 3', category:'ドローン', maker:'DJI', model:'Inspire 3', serial:'SN-INS3-003', status:'available', purchasePrice:160, purchaseDate:'2024-04-01', rentalFee:80000, warrantyDate:'2027-03-31', location:'ドローン保管室', manager:'山田次郎', memo:'航空法要確認。バッテリー4本。', createdAt:'2024-04-01' },
+    { id:'e4', name:'ARRI SkyPanel S60', category:'照明機材', maker:'ARRI', model:'SkyPanel S60-C', serial:'SN-SP-004', status:'maintenance', purchasePrice:120, purchaseDate:'2022-06-01', rentalFee:40000, warrantyDate:'2025-05-31', location:'照明倉庫', manager:'鈴木健二', memo:'カラーRGB対応。要メンテ。', createdAt:'2022-06-01' },
+  ],
+  rentals: [
+    { id:'r1', equipmentId:'e2', type:'internal', to:'田中太郎', dealId:'d1', cost:0, vendor:'', start:'2025-01-15', end:'2025-01-25', note:'新商品PV撮影', returned:false },
+  ],
+  videos: [
+    { id:'v1', title:'ビューティーブランド SNS動画事例', url:'https://www.youtube.com/watch?v=dQw4w9WgXcQ', category:'美容・コスメ', company:'株式会社ビューティーブランド', tags:[{ text:'SNS', color:'#60a5fa' },{ text:'縦型', color:'#4ade80' },{ text:'成約事例', color:'#fbbf24' }], description:'Instagram Reels用縦型動画で商品認知率180%向上。', createdAt:'2025-01-20', addedBy:'田中太郎' },
+  ],
+  kpi: [
+    { id:'田中太郎', member:'田中太郎', targets:{ order:500, proposals:4, shootings:3, newLeads:5 }, actuals:{ order:320, proposals:3, shootings:2, newLeads:3 }, createdAt:'2025-01-01' },
+    { id:'佐藤花子', member:'佐藤花子', targets:{ order:800, proposals:5, shootings:4, newLeads:6 }, actuals:{ order:0, proposals:2, shootings:1, newLeads:2 }, createdAt:'2025-01-01' },
+    { id:'鈴木健二', member:'鈴木健二', targets:{ order:400, proposals:3, shootings:3, newLeads:4 }, actuals:{ order:480, proposals:3, shootings:3, newLeads:4 }, createdAt:'2025-01-01' },
+  ]
+}
+
+// ═══════════════════════════════════════════════════════════════
+// APP INIT
+// ═══════════════════════════════════════════════════════════════
+function initApp() {
+  // サンプルデータをlocalStorageにセット（空の場合のみ）
+  for (const [col, data] of Object.entries(SAMPLE)) {
+    if (!localStorage.getItem('mireal_' + col)) {
+      localStorage.setItem('mireal_' + col, JSON.stringify(data))
+    }
+  }
+  if (!firebaseReady) loadDemoData()
+
+  // ナビゲーション
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => switchTab(item.dataset.tab))
+  })
+
+  renderAll()
+  updateTopAddBtn()
+}
+
+function switchTab(name) {
+  currentTab = name
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.tab === name))
+  document.querySelectorAll('.page').forEach(el => el.classList.toggle('active', el.id === 'page-' + name))
+  updateTopAddBtn()
+  if (name === 'sales') renderSales()
+  if (name === 'kpi') renderKPI()
+  if (name === 'pipeline') renderPipeline()
+  if (name === 'secretary' && !welcomeAdded) addWelcome()
+}
+
+const TAB_ADD_LABELS = { dashboard:'+ 案件追加', deals:'+ 案件追加', pipeline:'', customers:'+ 顧客追加', freelancers:'+ メンバー登録', equipment:'+ 機材登録', kpi:'KPI設定', videos:'+ 動画追加', sales:'', secretary:'' }
+function updateTopAddBtn() {
+  const btn = document.getElementById('topAddBtn')
+  const label = TAB_ADD_LABELS[currentTab] || ''
+  btn.textContent = label
+  btn.style.display = label ? '' : 'none'
+}
+function topAdd() {
+  const map = { dashboard: openNewDeal, deals: openNewDeal, customers: openNewCust, freelancers: openNewFL, equipment: openNewEq, kpi: () => openKPIModal(), videos: openNewVid }
+  if (map[currentTab]) map[currentTab]()
+}
+
+function renderAll() {
+  renderDashboard()
+  renderDeals()
+  renderCustomers()
+  renderFreelancers()
+  renderEquipment()
+  renderVideos()
+  updateFilterSelects()
+  updateReminderDeals()
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MODAL SYSTEM
+// ═══════════════════════════════════════════════════════════════
+function openModal(id) {
+  const el = document.getElementById(id)
+  if (!el) return
+  el.classList.add('open')
+  // ESCキーで閉じる
+  const onKey = e => { if (e.key === 'Escape') { closeModal(id); document.removeEventListener('keydown', onKey) } }
+  document.addEventListener('keydown', onKey)
+  // 背景クリックで閉じる
+  el.onclick = e => { if (e.target === el) closeModal(id) }
+}
+function closeModal(id) {
+  const el = document.getElementById(id)
+  if (el) el.classList.remove('open')
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════════════════════════
+function renderDashboard() {
+  const won = deals.filter(d => d.status === 'complete' || d.status === 'won')
+  const wonSum = won.reduce((a, d) => a + (d.order || 0), 0)
+  const totalCost = dispatches.reduce((a, dp) => a + (dp.amount || 0), 0)
+  const totalGP = won.reduce((a, d) => a + dealGP(d), 0)
+  const stalled = deals.filter(d => d.status === 'stalled').length
+  document.getElementById('dashMetrics').innerHTML = `
+    <div class="metric"><div class="metric-label">累計受注額</div><div class="metric-value" style="color:var(--green)">¥${wonSum.toLocaleString()}万</div><div class="metric-sub">${won.length}件受注</div></div>
+    <div class="metric"><div class="metric-label">総発注原価</div><div class="metric-value" style="color:var(--red)">¥${totalCost.toLocaleString()}万</div><div class="metric-sub">粗利 ¥${totalGP.toLocaleString()}万</div></div>
+    <div class="metric"><div class="metric-label">機材総数</div><div class="metric-value">${equipment.length}</div><div class="metric-sub">貸出中 ${rentals.filter(r => !r.returned).length}件</div></div>
+    <div class="metric"><div class="metric-label">停滞案件</div><div class="metric-value" style="color:${stalled > 0 ? 'var(--amber)' : 'var(--text)'}">${stalled}</div><div class="metric-sub">要フォロー</div></div>`
+
+  // ステータスグリッド
+  const sg = document.getElementById('statusGrid')
+  sg.innerHTML = Object.entries(PHASES).flatMap(([phKey, ph]) =>
+    Object.entries(ph.statuses).map(([sKey, label]) => {
+      const cnt = deals.filter(d => d.status === sKey).length
+      if (!cnt) return ''
+      return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:8px;text-align:center;cursor:pointer" onclick="filterByStatus('${sKey}')">
+        <div style="font-size:16px;font-weight:600;color:${ph.color};font-family:'JetBrains Mono',monospace">${cnt}</div>
+        <div style="font-size:9px;color:var(--text2);margin-top:2px">${label}</div>
+      </div>`
+    })
+  ).join('')
+
+  // リマインダー
+  const now = new Date()
+  const reminders = deals.filter(d => d.status !== 'complete' && d.status !== 'lost')
+    .map(d => ({ ...d, days: Math.floor((now - new Date(d.lastActivity)) / 864e5) }))
+    .filter(d => d.days >= 7).sort((a, b) => b.days - a.days).slice(0, 6)
+  document.getElementById('reminderCount').textContent = `${reminders.length}件`
+  const rl = document.getElementById('reminderList')
+  if (!reminders.length) { rl.innerHTML = '<div class="empty">全案件が適切に進行中です ✓</div>'; return }
+  rl.innerHTML = reminders.map(d => {
+    const c = d.days >= 30 ? 'var(--red)' : d.days >= 14 ? 'var(--amber)' : 'var(--text3)'
+    return `<div class="reminder-row" onclick="openDealDetail('${d.id}')">
+      <div style="width:7px;height:7px;border-radius:50%;background:${c};flex-shrink:0"></div>
+      <div style="flex:1;font-size:11px"><strong>${d.name}</strong> — ${d.client?.company || ''} (${d.assignee})</div>
+      <div style="font-size:10px;color:${c};white-space:nowrap">${d.days}日経過</div>
+    </div>`
+  }).join('')
+
+  // チャート
+  const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']
+  const md = months.map((_, i) => {
+    const m = String(i + 1).padStart(2, '0')
+    return deals.filter(d => (d.status === 'complete' || d.status === 'won') && d.lastActivity?.includes(`2025-${m}`)).reduce((a, d) => a + (d.order || 0), 0)
+  })
+  if (mChart) mChart.destroy()
+  const mc = document.getElementById('monthChart')
+  if (mc) mChart = new Chart(mc, { type:'bar', data:{ labels:months, datasets:[{ data:md, backgroundColor:'rgba(59,110,245,.7)', borderRadius:3 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ ticks:{ color:'#8892aa', font:{ size:9 } } }, y:{ ticks:{ color:'#8892aa', font:{ size:9 } } } } } })
+  const phCounts = Object.entries(PHASES).map(([, p]) => ({ label:p.label, count:deals.filter(d => Object.keys(p.statuses).includes(d.status)).length, color:p.color }))
+  if (phChart) phChart.destroy()
+  const pc = document.getElementById('phaseChart')
+  if (pc) phChart = new Chart(pc, { type:'doughnut', data:{ labels:phCounts.map(p => p.label), datasets:[{ data:phCounts.map(p => p.count), backgroundColor:phCounts.map(p => p.color), borderWidth:0 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'right', labels:{ color:'#8892aa', font:{ size:11 }, boxWidth:10 } } } } })
+}
+function filterByStatus(s) { switchTab('deals'); document.getElementById('dealStatus').value = s; renderDeals() }
+
+// ═══════════════════════════════════════════════════════════════
+// DEALS
+// ═══════════════════════════════════════════════════════════════
+function updateDealStatusOptions() {
+  const ph = document.getElementById('dm-phase').value
+  document.getElementById('dm-status').innerHTML = PHASE_STATUSES[ph].map(s => `<option value="${s}">${getStatusLabel(s)}</option>`).join('')
+}
+function renderDeals() {
+  const q = (document.getElementById('dealSearch')?.value || '').toLowerCase()
+  const fp = document.getElementById('dealPhase')?.value || ''
+  const fs = document.getElementById('dealStatus')?.value || ''
+  const fa = document.getElementById('dealAssignee')?.value || ''
+  const now = new Date()
+  let list = deals.filter(d => {
+    if (q && !d.name?.toLowerCase().includes(q) && !d.client?.company?.toLowerCase().includes(q) && !d.assignee?.toLowerCase().includes(q)) return false
+    if (fp && d.phase !== fp) return false
+    if (fs && d.status !== fs) return false
+    if (fa && d.assignee !== fa) return false
+    return true
+  }).sort((a, b) => {
+    const av = a[dealSortKey] ?? '', bv = b[dealSortKey] ?? ''
+    return (typeof av === 'number' ? (av - bv) : String(av).localeCompare(String(bv))) * dealSortDir
+  })
+  const tb = document.getElementById('dealsTbody')
+  if (!tb) return
+  if (!list.length) { tb.innerHTML = `<tr><td colspan="10" class="empty">案件が見つかりません</td></tr>`; return }
+  tb.innerHTML = list.map(d => {
+    const cost = dealCost(d); const gp = (d.order || 0) - cost
+    const days = Math.floor((now - new Date(d.lastActivity)) / 864e5)
+    const dc = days >= 30 ? 'var(--red)' : days >= 14 ? 'var(--amber)' : 'var(--text2)'
+    const sc = STATUS_COLOR[d.status] || '#888'
+    const pd = { high:'var(--red)', mid:'var(--amber)', low:'var(--green)' }[d.priority] || 'var(--amber)'
+    return `<tr class="clickable" onclick="openDealDetail('${d.id}')">
+      <td><span style="width:7px;height:7px;border-radius:50%;background:${pd};display:inline-block"></span></td>
+      <td style="font-weight:500;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.name}</td>
+      <td><div style="font-size:12px">${d.client?.company || '-'}</div><div style="font-size:10px;color:var(--text3)">${d.client?.contact || ''}${d.client?.title ? ' · ' + d.client.title : ''}</div></td>
+      <td><span class="badge" style="background:${sc}22;color:${sc}">${getStatusLabel(d.status)}</span></td>
+      <td class="mono" style="text-align:right">${d.estimate ? d.estimate.toLocaleString() + '万' : '-'}</td>
+      <td class="mono success-text" style="text-align:right">${d.order ? d.order.toLocaleString() + '万' : '-'}</td>
+      <td class="mono danger-text" style="text-align:right">${cost ? cost.toLocaleString() + '万' : '-'}</td>
+      <td class="mono" style="text-align:right;color:${gp >= 0 ? 'var(--green)' : 'var(--red)'}">${d.order ? gp.toLocaleString() + '万' : '-'}</td>
+      <td class="muted">${d.assignee || '-'}</td>
+      <td style="color:${dc};white-space:nowrap">${days}日前</td>
+    </tr>`
+  }).join('')
+}
+function sortBy(type, key) {
+  if (type === 'deals') { if (dealSortKey === key) dealSortDir *= -1; else { dealSortKey = key; dealSortDir = 1 }; renderDeals() }
+}
+
+function openNewDeal() {
+  editingDealId = null
+  document.getElementById('dealModalTitle').textContent = '新規案件'
+  const ids = ['dm-name','dm-assignee','dm-estimate','dm-order','dm-closeDate','dm-memo','dm-client-company','dm-client-contact','dm-client-email','dm-client-phone','dm-client-title','dm-client-dept']
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = '' })
+  document.getElementById('dm-phase').value = 'sales'
+  document.getElementById('dm-priority').value = 'mid'
+  updateDealStatusOptions()
+  openModal('dealModal')
+}
+
+function openEditDeal(id) {
+  const d = deals.find(x => x.id === id)
+  if (!d) return
+  editingDealId = id
+  document.getElementById('dealModalTitle').textContent = '案件を編集'
+  document.getElementById('dm-name').value = d.name || ''
+  document.getElementById('dm-phase').value = d.phase || 'sales'
+  updateDealStatusOptions()
+  document.getElementById('dm-status').value = d.status || 'inquiry'
+  document.getElementById('dm-priority').value = d.priority || 'mid'
+  document.getElementById('dm-estimate').value = d.estimate || ''
+  document.getElementById('dm-order').value = d.order || ''
+  document.getElementById('dm-assignee').value = d.assignee || ''
+  document.getElementById('dm-closeDate').value = d.closeDate || ''
+  document.getElementById('dm-memo').value = d.memo || '';
+  ['company','contact','email','phone','title','dept'].forEach(f => {
+    const el = document.getElementById('dm-client-' + f)
+    if (el) el.value = d.client?.[f] || ''
+  })
+  closeModal('dealDetailModal')
+  openModal('dealModal')
+}
+
+async function saveDeal() {
+  const name = document.getElementById('dm-name').value.trim()
+  const company = document.getElementById('dm-client-company').value.trim()
+  if (!name || !company) { alert('案件名と企業名は必須です'); return }
+  const id = editingDealId || Date.now().toString()
+  const existing = editingDealId ? deals.find(d => d.id === editingDealId) : null
+  const deal = {
+    id, name,
+    phase: document.getElementById('dm-phase').value,
+    status: document.getElementById('dm-status').value,
+    priority: document.getElementById('dm-priority').value,
+    client: { company, contact: document.getElementById('dm-client-contact').value, email: document.getElementById('dm-client-email').value, phone: document.getElementById('dm-client-phone').value, title: document.getElementById('dm-client-title').value, dept: document.getElementById('dm-client-dept').value },
+    estimate: parseFloat(document.getElementById('dm-estimate').value) || 0,
+    order: parseFloat(document.getElementById('dm-order').value) || 0,
+    assignee: document.getElementById('dm-assignee').value,
+    closeDate: document.getElementById('dm-closeDate').value,
+    memo: document.getElementById('dm-memo').value,
+    lastActivity: nowStr(),
+    createdAt: existing?.createdAt || nowStr(),
+    logs: existing?.logs || [],
+  }
+  await dbSave('deals', id, deal)
+  closeModal('dealModal')
+}
+
+function editCurrentDeal() { if (currentDealId) openEditDeal(currentDealId) }
+async function deleteCurrentDeal() {
+  if (!currentDealId || !confirm('この案件を削除してよろしいですか？')) return
+  await dbDelete('deals', currentDealId)
+  closeModal('dealDetailModal')
+}
+
+function openDealDetail(id) {
+  const d = deals.find(x => x.id === id)
+  if (!d) return
+  currentDealId = id
+  document.getElementById('dealDetailTitle').textContent = d.name
+  const cost = dealCost(d); const gp = (d.order || 0) - cost
+  const sc = STATUS_COLOR[d.status] || '#888'
+  const dDisp = dispatches.filter(dp => dp.dealId === id)
+  const dRentals = rentals.filter(r => r.dealId === id)
+  const c = d.client || {}
+  document.getElementById('dealDetailBody').innerHTML = `
+    <div class="detail-grid">
+      <div><div class="detail-label">フェーズ</div><div class="detail-value">${PHASES[d.phase]?.label || '-'}</div></div>
+      <div><div class="detail-label">ステータス</div><div><span class="badge" style="background:${sc}22;color:${sc}">${getStatusLabel(d.status)}</span></div></div>
+      <div><div class="detail-label">見積額</div><div class="detail-value mono">${d.estimate ? d.estimate.toLocaleString() + '万円' : '-'}</div></div>
+      <div><div class="detail-label">受注額</div><div class="detail-value mono success-text">${d.order ? d.order.toLocaleString() + '万円' : '-'}</div></div>
+      <div><div class="detail-label">発注原価</div><div class="detail-value mono danger-text">${cost ? cost.toLocaleString() + '万円' : '-'}</div></div>
+      <div><div class="detail-label">粗利</div><div class="detail-value mono" style="color:${gp >= 0 ? 'var(--green)' : 'var(--red)'}">${d.order ? (gp.toLocaleString() + '万円 (' + Math.round(gp / (d.order || 1) * 100) + '%)') : '-'}</div></div>
+      <div><div class="detail-label">担当者</div><div class="detail-value">${d.assignee || '-'}</div></div>
+      <div><div class="detail-label">クロージング予定</div><div class="detail-value">${d.closeDate || '-'}</div></div>
+    </div>
+    <div class="form-section" style="margin-bottom:14px">
+      <div class="form-section-title">クライアント担当者情報</div>
+      <div class="detail-grid">
+        <div><div class="detail-label">担当者名</div><div class="detail-value">${c.contact || '-'}</div></div>
+        <div><div class="detail-label">役職・部署</div><div class="detail-value">${[c.title, c.dept].filter(Boolean).join(' / ') || '-'}</div></div>
+        <div><div class="detail-label">メール</div><div class="detail-value" style="color:var(--accent)">${c.email || '-'}</div></div>
+        <div><div class="detail-label">電話</div><div class="detail-value">${c.phone || '-'}</div></div>
+      </div>
+    </div>
+    ${d.memo ? `<div class="mb3"><div class="section-divider">メモ</div><div style="font-size:12px;color:var(--text2);line-height:1.7">${d.memo.replace(/\n/g, '<br>')}</div></div>` : ''}
+    <div class="mb3">
+      <div class="flex ic jb mb2"><div class="section-divider" style="margin:0">業務委託発注 / 原価</div><button class="btn btn-ghost btn-sm" onclick="openNewDispatch('${id}')">+ 発注を登録</button></div>
+      ${dDisp.length ? `<div style="background:var(--surface2);border-radius:8px;padding:10px">
+        ${dDisp.map(dp => {
+          const fl = freelancers.find(f => f.id === dp.freelancerId)
+          return `<div class="cost-row"><div><div style="font-weight:500">${fl?.name || '?'} <span class="muted">(${fl?.role || ''})</span></div><div style="font-size:10px;color:var(--text3)">${dp.desc || ''} · ${dp.date || ''}</div></div><div class="flex ic g2"><span style="font-size:10px;padding:2px 6px;border-radius:4px;background:${dp.paid === 'paid' ? 'rgba(34,197,94,.2)' : 'rgba(226,85,85,.15)'};color:${dp.paid === 'paid' ? 'var(--green)' : 'var(--red)'}">${dp.paid === 'paid' ? '支払済' : '未払い'}</span><span class="mono" style="color:var(--red);font-weight:600">¥${dp.amount?.toLocaleString()}万</span></div></div>`
+        }).join('')}
+        <div style="display:flex;justify-content:space-between;font-weight:600;padding-top:8px;margin-top:6px;border-top:1px solid var(--border)"><span>合計原価</span><span class="mono danger-text">¥${cost.toLocaleString()}万</span></div>
+      </div>` : '<div style="font-size:11px;color:var(--text3);padding:6px 0">発注なし</div>'}
+    </div>
+    <div class="mb3">
+      <div class="section-divider">使用機材</div>
+      ${dRentals.length ? dRentals.map(r => {
+        const eq = equipment.find(e => e.id === r.equipmentId)
+        return `<div class="rental-row"><div style="width:7px;height:7px;border-radius:50%;background:${r.returned ? 'var(--text3)' : 'var(--amber)'};flex-shrink:0"></div><div style="flex:1;font-size:11px"><strong>${eq?.name || '?'}</strong> — ${r.to} (${r.start}〜${r.end})</div><span style="font-size:10px;padding:2px 6px;border-radius:4px;background:${r.returned ? 'rgba(100,116,139,.2)' : 'rgba(245,166,35,.2)'};color:${r.returned ? '#94a3b8' : '#fbbf24'}">${r.returned ? '返却済' : '使用中'}</span></div>`
+      }).join('') : '<div style="font-size:11px;color:var(--text3);padding:6px 0">機材貸出なし</div>'}
+    </div>
+    <div>
+      <div class="section-divider">活動履歴 / 議事録</div>
+      <div id="dealLogList">${renderLogs(d.logs || [])}</div>
+      <div class="flex g2 mt2">
+        <textarea class="form-textarea" id="newDealLog" placeholder="議事録・対応メモを記録..." style="flex:1;min-height:55px"></textarea>
+        <button class="btn btn-primary btn-sm" onclick="addDealLog('${id}')">記録する</button>
+      </div>
+    </div>`
+  openModal('dealDetailModal')
+}
+
+function renderLogs(logs) {
+  if (!logs?.length) return '<div style="font-size:11px;color:var(--text3);padding:6px 0">活動履歴はありません</div>'
+  return logs.slice().reverse().map(l => `
+    <div class="log-row">
+      <div class="log-avatar">${initials(l.author)}</div>
+      <div><div class="log-text">${l.text}</div><div class="log-time">${l.time}</div></div>
+    </div>`).join('')
+}
+
+async function addDealLog(id) {
+  const text = document.getElementById('newDealLog').value.trim()
+  if (!text) return
+  const d = deals.find(x => x.id === id)
+  if (!d) return
+  if (!d.logs) d.logs = []
+  const now = new Date()
+  d.logs.push({ author: d.assignee || '担当者', text, time: now.toISOString().slice(0, 16).replace('T', ' ') })
+  d.lastActivity = nowStr()
+  await dbSave('deals', id, d)
+  document.getElementById('newDealLog').value = ''
+  document.getElementById('dealLogList').innerHTML = renderLogs(d.logs)
+  renderDashboard()
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PIPELINE
+// ═══════════════════════════════════════════════════════════════
+function renderPipeline() {
+  const fa = document.getElementById('pipeFilter')?.value || ''
+  const filtered = fa ? deals.filter(d => d.assignee === fa) : deals
+  document.getElementById('pipelineBoard').innerHTML = Object.entries(PHASES).map(([phKey, ph]) => {
+    const cols = Object.entries(ph.statuses).map(([sKey, label]) => {
+      const items = filtered.filter(d => d.status === sKey)
+      const sc = STATUS_COLOR[sKey] || '#888'
+      return `<div class="pipeline-col">
+        <div class="pipeline-col-header" style="background:${sc}22;color:${sc}">${label} (${items.length})</div>
+        <div class="pipeline-col-body">
+          ${items.map(d => {
+            const gp = dealGP(d)
+            return `<div class="pipeline-item" onclick="openDealDetail('${d.id}')">
+              <div style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.name}</div>
+              <div class="muted">${d.client?.company || ''}</div>
+              ${d.order ? `<div style="color:var(--green);margin-top:2px">¥${d.order.toLocaleString()}万 <span style="color:${gp >= 0 ? 'var(--green)' : 'var(--red)'}">GP¥${gp.toLocaleString()}万</span></div>` : ''}
+            </div>`
+          }).join('')}
+        </div>
+      </div>`
+    }).join('')
+    return `<div class="pipeline-phase">
+      <div class="pipeline-phase-header" style="color:${ph.color};border-color:${ph.color}44">${ph.label}フェーズ</div>
+      <div class="pipeline-cols">${cols}</div>
+    </div>`
+  }).join('')
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CUSTOMERS
+// ═══════════════════════════════════════════════════════════════
+function renderCustomers() {
+  const q = (document.getElementById('custSearch')?.value || '').toLowerCase()
+  const fs = document.getElementById('custStatusFilter')?.value || ''
+  const now = new Date()
+  const list = customers.filter(c => {
+    if (q && !c.name?.toLowerCase().includes(q) && !c.contact?.toLowerCase().includes(q)) return false
+    if (fs && c.status !== fs) return false
+    return true
+  })
+  const stMap = { active:{ label:'取引中', c:'#4ade80' }, prospect:{ label:'見込み', c:'#a78bfa' }, inactive:{ label:'休眠', c:'#94a3b8' } }
+  const el = document.getElementById('custGrid')
+  if (!el) return
+  if (!list.length) { el.innerHTML = '<div class="empty">顧客が見つかりません</div>'; return }
+  el.innerHTML = list.map(c => {
+    const st = stMap[c.status] || stMap.prospect
+    const dc = deals.filter(d => d.client?.company === c.name)
+    const total = dc.filter(d => d.status === 'complete' || d.status === 'won').reduce((a, d) => a + (d.order || 0), 0)
+    const days = c.lastContact ? Math.floor((now - new Date(c.lastContact)) / 864e5) : 999
+    return `<div class="item-card" onclick="openCustDetail('${c.id}')">
+      <div class="flex ic g2 mb2">
+        <div class="avatar" style="background:${avatarColor(c.name)}22;color:${avatarColor(c.name)}">${initials(c.name)}</div>
+        <div style="flex:1;min-width:0"><div class="item-name">${c.name}</div><div class="item-sub">${c.industry || '業種未設定'}</div></div>
+        <span class="badge" style="background:${st.c}22;color:${st.c}">${st.label}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:6px">${c.contact || '-'}${c.title ? ' · ' + c.title : ''}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:6px">${(c.tags || []).map(t => `<span class="tag-chip" style="background:${TAG_BG(t.color)};color:${t.color}">${t.text}</span>`).join('')}</div>
+      <div class="item-stats">
+        <div><div class="stat-label">案件数</div><div class="stat-value mono">${dc.length}件</div></div>
+        <div><div class="stat-label">累計受注</div><div class="stat-value mono success-text">${total ? total.toLocaleString() + '万' : '-'}</div></div>
+        <div><div class="stat-label">自社担当</div><div class="stat-value" style="font-size:11px">${c.assignee || '-'}</div></div>
+        <div><div class="stat-label">最終接触</div><div class="stat-value" style="font-size:10px;color:${days >= 30 ? 'var(--red)' : days >= 14 ? 'var(--amber)' : 'var(--text2)'}">${days}日前</div></div>
+      </div>
+    </div>`
+  }).join('')
+}
+
+function openCustDetail(id) {
+  const c = customers.find(x => x.id === id)
+  if (!c) return
+  const stMap = { active:'取引中', prospect:'見込み', inactive:'休眠' }
+  const dc = deals.filter(d => d.client?.company === c.name)
+  alert(`【${c.name}】\n担当: ${c.contact || '-'} (${c.title || '-'})\nメール: ${c.email || '-'}\n電話: ${c.phone || '-'}\nステータス: ${stMap[c.status] || c.status}\n関連案件: ${dc.length}件\n\n${c.memo || 'メモなし'}`)
+}
+
+function openNewCust() {
+  editingCustId = null
+  document.getElementById('custModalTitle').textContent = '新規顧客'
+  const ids = ['cm-name','cm-industry','cm-contact','cm-title','cm-email','cm-phone','cm-assignee','cm-memo']
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = '' })
+  document.getElementById('cm-status').value = 'prospect'
+  custTags = []
+  initTagSystem('custTagWrap', 'custTagInput', 'custTagColors', custTags)
+  openModal('custModal')
+}
+
+async function saveCustomer() {
+  const name = document.getElementById('cm-name').value.trim()
+  if (!name) { alert('企業名は必須です'); return }
+  const id = editingCustId || Date.now().toString()
+  const cust = {
+    id, name,
+    industry: document.getElementById('cm-industry').value,
+    contact: document.getElementById('cm-contact').value,
+    title: document.getElementById('cm-title').value,
+    email: document.getElementById('cm-email').value,
+    phone: document.getElementById('cm-phone').value,
+    status: document.getElementById('cm-status').value,
+    assignee: document.getElementById('cm-assignee').value,
+    memo: document.getElementById('cm-memo').value,
+    tags: [...custTags],
+    lastContact: nowStr(),
+    createdAt: editingCustId ? (customers.find(c => c.id === editingCustId)?.createdAt || nowStr()) : nowStr(),
+  }
+  await dbSave('customers', id, cust)
+  closeModal('custModal')
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FREELANCERS
+// ═══════════════════════════════════════════════════════════════
+function renderFreelancers() {
+  const q = (document.getElementById('flSearch')?.value || '').toLowerCase()
+  const fr = document.getElementById('flRoleFilter')?.value || ''
+  const fs = document.getElementById('flStatusFilter')?.value || ''
+  const avMap = { active:{ label:'稼働可', c:'#4ade80' }, busy:{ label:'稼働中', c:'#fbbf24' }, inactive:{ label:'休止', c:'#94a3b8' } }
+  const list = freelancers.filter(f => {
+    if (q && !f.name?.toLowerCase().includes(q) && !f.role?.toLowerCase().includes(q) && !f.skills?.some(s => s.text.toLowerCase().includes(q))) return false
+    if (fr && f.role !== fr) return false
+    if (fs && f.availability !== fs) return false
+    return true
+  })
+  const el = document.getElementById('flGrid')
+  if (!el) return
+  if (!list.length) { el.innerHTML = '<div class="empty">メンバーが見つかりません</div>'; return }
+  el.innerHTML = list.map(f => {
+    const av = avMap[f.availability] || avMap.active
+    const total = dispatches.filter(dp => dp.freelancerId === f.id).reduce((a, dp) => a + (dp.amount || 0), 0)
+    return `<div class="item-card" onclick="openFLDetail('${f.id}')">
+      <div class="flex ic g2 mb2">
+        <div class="avatar" style="background:${avatarColor(f.name)}22;color:${avatarColor(f.name)}">${initials(f.name)}</div>
+        <div style="flex:1;min-width:0"><div class="item-name">${f.name}</div><div class="item-sub">${f.role || '-'}</div></div>
+        <span class="badge" style="background:${av.c}22;color:${av.c}">${av.label}</span>
+      </div>
+      <div style="margin-bottom:7px">${(f.skills || []).map(s => `<span class="skill-pill" style="background:${TAG_BG(s.color)};color:${s.color};display:inline-flex;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:500;margin:2px">${s.text}</span>`).join('')}</div>
+      <div class="item-stats">
+        <div><div class="stat-label">標準単価</div><div class="stat-value mono">${f.rate ? f.rate + '万' : '-'}</div></div>
+        <div><div class="stat-label">累計発注</div><div class="stat-value mono danger-text">${total ? total.toLocaleString() + '万' : '-'}</div></div>
+      </div>
+    </div>`
+  }).join('')
+}
+
+function openFLDetail(id) {
+  const f = freelancers.find(x => x.id === id)
+  if (!f) return
+  currentFLId = id
+  document.getElementById('flDetailTitle').textContent = f.name
+  const avMap = { active:{ label:'稼働可', c:'#4ade80' }, busy:{ label:'稼働中', c:'#fbbf24' }, inactive:{ label:'休止', c:'#94a3b8' } }
+  const av = avMap[f.availability] || avMap.active
+  const fDisp = dispatches.filter(dp => dp.freelancerId === id)
+  const total = fDisp.reduce((a, dp) => a + (dp.amount || 0), 0)
+  const paid = fDisp.filter(dp => dp.paid === 'paid').reduce((a, dp) => a + (dp.amount || 0), 0)
+  document.getElementById('flDetailBody').innerHTML = `
+    <div class="flex ic g3 mb3">
+      <div class="avatar" style="width:50px;height:50px;font-size:16px;background:${avatarColor(f.name)}22;color:${avatarColor(f.name)}">${initials(f.name)}</div>
+      <div><div style="font-size:15px;font-weight:600">${f.name}</div><div style="font-size:12px;color:var(--text2)">${f.role || '-'} · <span class="badge" style="background:${av.c}22;color:${av.c}">${av.label}</span></div></div>
+    </div>
+    <div class="detail-grid">
+      <div><div class="detail-label">メール</div><div class="detail-value" style="color:var(--accent)">${f.email || '-'}</div></div>
+      <div><div class="detail-label">電話</div><div class="detail-value">${f.phone || '-'}</div></div>
+      <div><div class="detail-label">標準単価</div><div class="detail-value mono">${f.rate ? f.rate + '万/案件' : '-'}</div></div>
+      <div><div class="detail-label">累計発注額</div><div class="detail-value mono danger-text">${total.toLocaleString()}万円</div></div>
+      <div><div class="detail-label">支払済</div><div class="detail-value mono success-text">${paid.toLocaleString()}万円</div></div>
+      <div><div class="detail-label">未払い</div><div class="detail-value mono" style="color:${total - paid > 0 ? 'var(--amber)' : 'var(--text2)'}">${(total - paid).toLocaleString()}万円</div></div>
+    </div>
+    ${(f.skills || []).length ? `<div class="mb3"><div class="section-divider">スキル</div><div>${f.skills.map(s => `<span style="background:${TAG_BG(s.color)};color:${s.color};display:inline-flex;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:500;margin:2px">${s.text}</span>`).join('')}</div></div>` : ''}
+    ${f.portfolio || f.sns ? `<div class="mb3"><div class="section-divider">ポートフォリオ</div>${f.portfolio ? `<a href="${f.portfolio}" style="color:var(--accent);font-size:12px;display:block;margin-bottom:4px">🔗 ポートフォリオサイト</a>` : ''}${f.sns ? `<a href="${f.sns}" style="color:var(--accent);font-size:12px;display:block">🔗 SNS / プロフィール</a>` : ''}</div>` : ''}
+    ${f.bio ? `<div class="mb3"><div class="section-divider">プロフィール</div><div style="font-size:12px;color:var(--text2);line-height:1.7">${f.bio.replace(/\n/g, '<br>')}</div></div>` : ''}
+    ${fDisp.length ? `<div><div class="section-divider">発注履歴</div><div style="background:var(--surface2);border-radius:8px;padding:10px">
+      ${fDisp.map(dp => {
+        const d = deals.find(x => x.id === dp.dealId)
+        return `<div class="cost-row"><div><div style="font-weight:500">${d?.name || '案件不明'}</div><div style="font-size:10px;color:var(--text3)">${dp.desc || ''} · ${dp.date || ''}</div></div><div class="flex ic g2"><span style="font-size:10px;padding:2px 6px;border-radius:4px;background:${dp.paid === 'paid' ? 'rgba(34,197,94,.2)' : 'rgba(226,85,85,.15)'};color:${dp.paid === 'paid' ? 'var(--green)' : 'var(--red)'}">${dp.paid === 'paid' ? '支払済' : '未払い'}</span><span class="mono danger-text" style="font-weight:600">¥${dp.amount?.toLocaleString()}万</span></div></div>`
+      }).join('')}
+    </div></div>` : ''}`
+  openModal('flDetailModal')
+}
+
+function openNewFL() {
+  editingFLId = null
+  document.getElementById('flModalTitle').textContent = '業務委託メンバー登録'
+  const ids = ['fl-name','fl-email','fl-phone','fl-rate','fl-portfolio','fl-sns','fl-thumb','fl-bio']
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = '' })
+  document.getElementById('fl-role').value = 'カメラマン'
+  document.getElementById('fl-avail').value = 'active'
+  flSkills = []
+  initTagSystem('flSkillWrap', 'flSkillInput', 'flSkillColors', flSkills)
+  openModal('flModal')
+}
+
+function editCurrentFL() {
+  const f = freelancers.find(x => x.id === currentFLId)
+  if (!f) return
+  editingFLId = currentFLId
+  document.getElementById('flModalTitle').textContent = 'メンバーを編集'
+  document.getElementById('fl-name').value = f.name || ''
+  document.getElementById('fl-role').value = f.role || 'カメラマン'
+  document.getElementById('fl-email').value = f.email || ''
+  document.getElementById('fl-phone').value = f.phone || ''
+  document.getElementById('fl-rate').value = f.rate || ''
+  document.getElementById('fl-avail').value = f.availability || 'active'
+  document.getElementById('fl-portfolio').value = f.portfolio || ''
+  document.getElementById('fl-sns').value = f.sns || ''
+  document.getElementById('fl-thumb').value = f.thumb || ''
+  document.getElementById('fl-bio').value = f.bio || ''
+  flSkills = [...(f.skills || [])]
+  initTagSystem('flSkillWrap', 'flSkillInput', 'flSkillColors', flSkills)
+  closeModal('flDetailModal')
+  openModal('flModal')
+}
+
+async function saveFreelancer() {
+  const name = document.getElementById('fl-name').value.trim()
+  if (!name) { alert('名前は必須です'); return }
+  const id = editingFLId || Date.now().toString()
+  const fl = {
+    id, name,
+    role: document.getElementById('fl-role').value,
+    email: document.getElementById('fl-email').value,
+    phone: document.getElementById('fl-phone').value,
+    rate: parseFloat(document.getElementById('fl-rate').value) || 0,
+    availability: document.getElementById('fl-avail').value,
+    skills: [...flSkills],
+    portfolio: document.getElementById('fl-portfolio').value,
+    sns: document.getElementById('fl-sns').value,
+    thumb: document.getElementById('fl-thumb').value,
+    bio: document.getElementById('fl-bio').value,
+    createdAt: editingFLId ? (freelancers.find(f => f.id === editingFLId)?.createdAt || nowStr()) : nowStr(),
+  }
+  await dbSave('freelancers', id, fl)
+  closeModal('flModal')
+}
+
+async function deleteCurrentFL() {
+  if (!currentFLId || !confirm('このメンバーを削除してよろしいですか？')) return
+  await dbDelete('freelancers', currentFLId)
+  closeModal('flDetailModal')
+}
+
+// ── DISPATCH ─────────────────────────────────────────────────
+function openNewDispatch(dealId) {
+  document.getElementById('disp-fl').innerHTML = freelancers.map(f => `<option value="${f.id}">${f.name} (${f.role})</option>`).join('')
+  document.getElementById('disp-deal').innerHTML = deals.map(d => `<option value="${d.id}">${d.name}</option>`).join('')
+  if (dealId) document.getElementById('disp-deal').value = dealId
+  const ids = ['disp-amount','disp-desc','disp-note']
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = '' })
+  document.getElementById('disp-date').value = nowStr()
+  document.getElementById('disp-paydate').value = ''
+  document.getElementById('disp-paid').value = 'unpaid'
+  closeModal('dealDetailModal')
+  openModal('dispatchModal')
+}
+function openDispatchFromFL() {
+  document.getElementById('disp-fl').innerHTML = freelancers.map(f => `<option value="${f.id}">${f.name} (${f.role})</option>`).join('')
+  document.getElementById('disp-deal').innerHTML = deals.map(d => `<option value="${d.id}">${d.name}</option>`).join('')
+  if (currentFLId) document.getElementById('disp-fl').value = currentFLId
+  const ids = ['disp-amount','disp-desc','disp-note']
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = '' })
+  document.getElementById('disp-date').value = nowStr()
+  document.getElementById('disp-paydate').value = ''
+  document.getElementById('disp-paid').value = 'unpaid'
+  closeModal('flDetailModal')
+  openModal('dispatchModal')
+}
+async function saveDispatch() {
+  const flId = document.getElementById('disp-fl').value
+  const dealId = document.getElementById('disp-deal').value
+  if (!flId || !dealId) { alert('メンバーと案件は必須です'); return }
+  const id = Date.now().toString()
+  const dp = {
+    id, freelancerId: flId, dealId,
+    amount: parseFloat(document.getElementById('disp-amount').value) || 0,
+    desc: document.getElementById('disp-desc').value,
+    date: document.getElementById('disp-date').value,
+    paydate: document.getElementById('disp-paydate').value,
+    paid: document.getElementById('disp-paid').value,
+    note: document.getElementById('disp-note').value,
+  }
+  await dbSave('dispatches', id, dp)
+  closeModal('dispatchModal')
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EQUIPMENT
+// ═══════════════════════════════════════════════════════════════
+function renderEquipment() {
+  const q = (document.getElementById('eqSearch')?.value || '').toLowerCase()
+  const fc = document.getElementById('eqCatFilter')?.value || ''
+  const fs = document.getElementById('eqStatusFilter')?.value || ''
+  const now = new Date()
+
+  // 貸出中一覧
+  const activeRentals = rentals.filter(r => !r.returned)
+  const arEl = document.getElementById('activeRentals')
+  document.getElementById('activeRentalCount').textContent = `${activeRentals.length}件貸出中`
+  if (!activeRentals.length) {
+    if (arEl) arEl.innerHTML = '<div style="font-size:11px;color:var(--text3);padding:6px 0">現在貸出中の機材はありません</div>'
+  } else {
+    if (arEl) arEl.innerHTML = activeRentals.map(r => {
+      const eq = equipment.find(e => e.id === r.equipmentId)
+      const deal = r.dealId ? deals.find(d => d.id === r.dealId) : null
+      const end = new Date(r.end); const daysLeft = Math.ceil((end - now) / 864e5)
+      const c = daysLeft <= 1 ? 'var(--red)' : daysLeft <= 3 ? 'var(--amber)' : 'var(--green)'
+      return `<div class="rental-row">
+        <div style="width:7px;height:7px;border-radius:50%;background:${c};flex-shrink:0"></div>
+        <div style="flex:1"><div style="font-size:12px;font-weight:500">${eq?.name || '?'} <span class="muted">→ ${r.to}</span></div>
+        ${deal ? `<div style="font-size:10px;color:var(--text2)">📽 ${deal.name}</div>` : ''}
+        <div style="font-size:10px;color:var(--text2)">${r.start} 〜 ${r.end}</div></div>
+        <div style="text-align:right"><div style="font-size:11px;font-weight:600;color:${c}">${daysLeft <= 0 ? '期限超過!' : daysLeft + '日後返却'}</div>
+        <button class="btn btn-success btn-sm" style="margin-top:4px" onclick="returnRental('${r.id}',event)">返却済にする</button></div>
+      </div>`
+    }).join('')
+  }
+
+  // メトリクス
+  const totalVal = equipment.reduce((a, e) => a + (e.purchasePrice || 0), 0)
+  const warnCount = equipment.filter(e => { if (!e.warrantyDate) return false; const d = Math.ceil((new Date(e.warrantyDate) - now) / 864e5); return d >= 0 && d <= 30 }).length
+  const metricsEl = document.getElementById('eqMetrics')
+  if (metricsEl) metricsEl.innerHTML = `
+    <div class="metric"><div class="metric-label">機材総数</div><div class="metric-value">${equipment.length}</div><div class="metric-sub">利用可能 ${equipment.filter(e => e.status === 'available').length}点</div></div>
+    <div class="metric"><div class="metric-label">資産総額</div><div class="metric-value mono" style="color:var(--accent)">¥${totalVal.toLocaleString()}万</div><div class="metric-sub">購入価格合計</div></div>
+    <div class="metric"><div class="metric-label">現在貸出中</div><div class="metric-value" style="color:var(--amber)">${activeRentals.length}</div><div class="metric-sub">メンテ中 ${equipment.filter(e => e.status === 'maintenance').length}点</div></div>
+    <div class="metric"><div class="metric-label">保証期限注意</div><div class="metric-value" style="color:${warnCount > 0 ? 'var(--red)' : 'var(--text)'}">${warnCount}</div><div class="metric-sub">30日以内に期限切れ</div></div>`
+
+  // 機材一覧
+  const list = equipment.filter(e => {
+    if (q && !e.name?.toLowerCase().includes(q) && !e.model?.toLowerCase().includes(q) && !e.maker?.toLowerCase().includes(q)) return false
+    if (fc && e.category !== fc) return false
+    if (fs && e.status !== fs) return false
+    return true
+  })
+  const el = document.getElementById('eqGrid')
+  if (!el) return
+  if (!list.length) { el.innerHTML = '<div class="empty">機材が見つかりません</div>'; return }
+  el.innerHTML = list.map(e => {
+    const st = EQ_STATUS[e.status] || EQ_STATUS.available
+    const icon = EQ_ICON[e.category] || '📦'
+    const ar = rentals.find(r => r.equipmentId === e.id && !r.returned)
+    const deal = ar?.dealId ? deals.find(d => d.id === ar.dealId) : null
+    const warnDays = e.warrantyDate ? Math.ceil((new Date(e.warrantyDate) - now) / 864e5) : 999
+    return `<div class="item-card" onclick="openEqDetail('${e.id}')">
+      <div class="item-card-status-bar" style="background:${st.color}"></div>
+      <div class="flex ic g2 mb2">
+        <div class="avatar avatar-sq" style="background:${st.color}18;font-size:22px;width:42px;height:42px">${icon}</div>
+        <div style="flex:1;min-width:0"><div class="item-name">${e.name}</div><div class="item-sub">${e.maker || ''} ${e.model || ''}</div></div>
+        <span class="badge" style="background:${st.color}22;color:${st.color}">${st.label}</span>
+      </div>
+      ${ar ? `<div style="background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.3);border-radius:5px;padding:5px 8px;margin-bottom:7px;font-size:10px;color:var(--amber)">📋 ${deal?.name || ar.to} (〜${ar.end})</div>` : ''}
+      ${warnDays <= 30 && warnDays > 0 ? `<div style="background:rgba(226,85,85,.1);border:1px solid rgba(226,85,85,.3);border-radius:5px;padding:5px 8px;margin-bottom:7px;font-size:10px;color:var(--red)">⚠️ 保証期限まで${warnDays}日</div>` : ''}
+      <div class="item-stats">
+        <div><div class="stat-label">カテゴリ</div><div class="stat-value">${e.category || '-'}</div></div>
+        <div><div class="stat-label">購入価格</div><div class="stat-value mono">${e.purchasePrice ? e.purchasePrice.toLocaleString() + '万' : '-'}</div></div>
+        <div><div class="stat-label">保管場所</div><div class="stat-value" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.location || '-'}</div></div>
+        <div><div class="stat-label">管理者</div><div class="stat-value">${e.manager || '-'}</div></div>
+      </div>
+    </div>`
+  }).join('')
+}
+
+function openEqDetail(id) {
+  const e = equipment.find(x => x.id === id)
+  if (!e) return
+  currentEqId = id
+  document.getElementById('eqDetailTitle').textContent = e.name
+  const st = EQ_STATUS[e.status] || EQ_STATUS.available
+  const eqRentals = rentals.filter(r => r.equipmentId === id)
+  document.getElementById('eqDetailBody').innerHTML = `
+    <div class="flex ic g3 mb3">
+      <div class="avatar avatar-sq" style="width:52px;height:52px;font-size:26px;background:${st.color}18">${EQ_ICON[e.category] || '📦'}</div>
+      <div><div style="font-size:15px;font-weight:600">${e.name}</div><div style="font-size:12px;color:var(--text2)">${e.maker || ''} ${e.model || ''} · <span class="badge" style="background:${st.color}22;color:${st.color}">${st.label}</span></div></div>
+    </div>
+    <div class="detail-grid">
+      <div><div class="detail-label">カテゴリ</div><div class="detail-value">${e.category || '-'}</div></div>
+      <div><div class="detail-label">シリアル番号</div><div class="detail-value mono">${e.serial || '-'}</div></div>
+      <div><div class="detail-label">購入価格</div><div class="detail-value mono">${e.purchasePrice ? e.purchasePrice.toLocaleString() + '万円' : '-'}</div></div>
+      <div><div class="detail-label">購入日</div><div class="detail-value">${e.purchaseDate || '-'}</div></div>
+      <div><div class="detail-label">保証期限</div><div class="detail-value" style="color:${e.warrantyDate && new Date(e.warrantyDate) < new Date() ? 'var(--red)' : 'inherit'}">${e.warrantyDate || '-'}</div></div>
+      <div><div class="detail-label">外部レンタル費</div><div class="detail-value mono">${e.rentalFee ? e.rentalFee.toLocaleString() + '円/日' : '-'}</div></div>
+      <div><div class="detail-label">保管場所</div><div class="detail-value">${e.location || '-'}</div></div>
+      <div><div class="detail-label">管理担当</div><div class="detail-value">${e.manager || '-'}</div></div>
+    </div>
+    ${e.memo ? `<div class="mb3"><div class="section-divider">メモ・特記事項</div><div style="font-size:12px;color:var(--text2);line-height:1.7">${e.memo.replace(/\n/g, '<br>')}</div></div>` : ''}
+    <div>
+      <div class="section-divider">貸出・使用履歴 (${eqRentals.length}件)</div>
+      ${eqRentals.length ? eqRentals.slice().reverse().map(r => {
+        const deal = r.dealId ? deals.find(d => d.id === r.dealId) : null
+        return `<div class="rental-row">
+          <div style="width:7px;height:7px;border-radius:50%;background:${r.returned ? 'var(--text3)' : 'var(--amber)'};flex-shrink:0"></div>
+          <div style="flex:1"><div style="font-size:12px;font-weight:500">${r.to}${deal ? ` — <span style="color:var(--text2)">${deal.name}</span>` : ''}</div><div style="font-size:10px;color:var(--text3)">${r.start} 〜 ${r.end}${r.note ? ' · ' + r.note : ''}</div></div>
+          <div class="flex ic g2">
+            <span style="font-size:10px;padding:2px 6px;border-radius:4px;background:${r.returned ? 'rgba(100,116,139,.2)' : 'rgba(245,166,35,.2)'};color:${r.returned ? '#94a3b8' : '#fbbf24'}">${r.returned ? '返却済' : '使用中'}</span>
+            ${!r.returned ? `<button class="btn btn-success btn-sm" onclick="returnRental('${r.id}',event)">返却済にする</button>` : ''}
+          </div>
+        </div>`
+      }).join('') : '<div style="font-size:11px;color:var(--text3);padding:6px 0">貸出履歴なし</div>'}
+    </div>`
+  openModal('eqDetailModal')
+}
+
+function openNewEq() {
+  editingEqId = null
+  document.getElementById('eqModalTitle').textContent = '機材を登録'
+  const ids = ['eq-name','eq-maker','eq-model','eq-serial','eq-purchasePrice','eq-purchaseDate','eq-rentalFee','eq-warrantyDate','eq-location','eq-manager','eq-memo']
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = '' })
+  document.getElementById('eq-category').value = 'カメラ本体'
+  document.getElementById('eq-status').value = 'available'
+  openModal('eqModal')
+}
+
+function editCurrentEq() {
+  const e = equipment.find(x => x.id === currentEqId)
+  if (!e) return
+  editingEqId = currentEqId
+  document.getElementById('eqModalTitle').textContent = '機材を編集'
+  document.getElementById('eq-name').value = e.name || ''
+  document.getElementById('eq-category').value = e.category || 'カメラ本体'
+  document.getElementById('eq-maker').value = e.maker || ''
+  document.getElementById('eq-model').value = e.model || ''
+  document.getElementById('eq-serial').value = e.serial || ''
+  document.getElementById('eq-status').value = e.status || 'available'
+  document.getElementById('eq-purchasePrice').value = e.purchasePrice || ''
+  document.getElementById('eq-purchaseDate').value = e.purchaseDate || ''
+  document.getElementById('eq-rentalFee').value = e.rentalFee || ''
+  document.getElementById('eq-warrantyDate').value = e.warrantyDate || ''
+  document.getElementById('eq-location').value = e.location || ''
+  document.getElementById('eq-manager').value = e.manager || ''
+  document.getElementById('eq-memo').value = e.memo || ''
+  closeModal('eqDetailModal')
+  openModal('eqModal')
+}
+
+async function saveEquipment() {
+  const name = document.getElementById('eq-name').value.trim()
+  if (!name) { alert('機材名は必須です'); return }
+  const id = editingEqId || Date.now().toString()
+  const eq = {
+    id, name,
+    category: document.getElementById('eq-category').value,
+    maker: document.getElementById('eq-maker').value,
+    model: document.getElementById('eq-model').value,
+    serial: document.getElementById('eq-serial').value,
+    status: document.getElementById('eq-status').value,
+    purchasePrice: parseFloat(document.getElementById('eq-purchasePrice').value) || 0,
+    purchaseDate: document.getElementById('eq-purchaseDate').value,
+    rentalFee: parseFloat(document.getElementById('eq-rentalFee').value) || 0,
+    warrantyDate: document.getElementById('eq-warrantyDate').value,
+    location: document.getElementById('eq-location').value,
+    manager: document.getElementById('eq-manager').value,
+    memo: document.getElementById('eq-memo').value,
+    createdAt: editingEqId ? (equipment.find(e => e.id === editingEqId)?.createdAt || nowStr()) : nowStr(),
+  }
+  await dbSave('equipment', id, eq)
+  closeModal('eqModal')
+}
+
+async function deleteCurrentEq() {
+  if (!currentEqId || !confirm('この機材を削除してよろしいですか？')) return
+  await dbDelete('equipment', currentEqId)
+  closeModal('eqDetailModal')
+}
+
+function openRentalFromEq() {
+  if (!currentEqId) return
+  currentRentalEqId = currentEqId
+  const eq = equipment.find(e => e.id === currentEqId)
+  document.getElementById('rental-eqName').value = eq?.name || ''
+  document.getElementById('rental-deal').innerHTML = '<option value="">案件に紐付けない</option>' + deals.map(d => `<option value="${d.id}">${d.name}</option>`).join('')
+  const ids = ['rental-to','rental-cost','rental-vendor','rental-note']
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = '' })
+  document.getElementById('rental-start').value = nowStr()
+  document.getElementById('rental-end').value = ''
+  document.getElementById('rental-type').value = 'internal'
+  toggleRentalType()
+  closeModal('eqDetailModal')
+  openModal('rentalModal')
+}
+
+function toggleRentalType() {
+  const t = document.getElementById('rental-type').value
+  document.getElementById('rentalDealRow').classList.toggle('hidden', t !== 'internal')
+  document.getElementById('rentalCostRow').classList.toggle('hidden', t !== 'external')
+}
+
+async function saveRental() {
+  const start = document.getElementById('rental-start').value
+  const end = document.getElementById('rental-end').value
+  const to = document.getElementById('rental-to').value.trim()
+  if (!start || !end || !to) { alert('貸出先・貸出日・返却予定日は必須です'); return }
+  const type = document.getElementById('rental-type').value
+  const id = Date.now().toString()
+  const r = {
+    id, equipmentId: currentRentalEqId, type, to,
+    dealId: type === 'internal' ? document.getElementById('rental-deal').value : '',
+    cost: type === 'external' ? parseFloat(document.getElementById('rental-cost').value) || 0 : 0,
+    vendor: type === 'external' ? document.getElementById('rental-vendor').value : '',
+    start, end, note: document.getElementById('rental-note').value, returned: false,
+  }
+  await dbSave('rentals', id, r)
+  const eq = equipment.find(e => e.id === currentRentalEqId)
+  if (eq) { eq.status = type === 'external' ? 'external' : 'rented'; await dbSave('equipment', eq.id, eq) }
+  closeModal('rentalModal')
+}
+
+async function returnRental(rid, ev) {
+  if (ev) ev.stopPropagation()
+  const r = rentals.find(x => x.id === rid)
+  if (!r) return
+  r.returned = true
+  await dbSave('rentals', rid, r)
+  const eq = equipment.find(e => e.id === r.equipmentId)
+  if (eq && !rentals.find(x => x.equipmentId === eq.id && !x.returned && x.id !== rid)) {
+    eq.status = 'available'
+    await dbSave('equipment', eq.id, eq)
+  }
+  renderEquipment()
+}
+
+// ═══════════════════════════════════════════════════════════════
+// KPI
+// ═══════════════════════════════════════════════════════════════
+function renderKPI() {
+  const members = Object.keys(kpiData)
+  const el = document.getElementById('kpiContent')
+  if (!el) return
+  if (!members.length) { el.innerHTML = '<div class="empty">KPIデータがありません。「KPI目標設定」から追加してください。</div>'; return }
+  el.innerHTML = members.map(name => {
+    const d = kpiData[name]; const t = d.targets || {}; const a = d.actuals || {}
+    const metrics = [
+      { key:'order', label:'受注額', unit:'万', c:'var(--green)' },
+      { key:'proposals', label:'提案数', unit:'件', c:'var(--accent)' },
+      { key:'shootings', label:'撮影本数', unit:'本', c:'var(--orange)' },
+      { key:'newLeads', label:'新規獲得', unit:'社', c:'var(--amber)' },
+    ]
+    const overall = metrics.reduce((s, m) => s + (t[m.key] > 0 ? Math.min((a[m.key] || 0) / t[m.key] * 100, 100) : 0), 0) / metrics.length
+    return `<div class="card mb3">
+      <div class="flex ic jb mb3">
+        <div class="flex ic g2">
+          <div class="avatar" style="width:32px;height:32px;font-size:11px;background:${avatarColor(name)}22;color:${avatarColor(name)}">${initials(name)}</div>
+          <div style="font-size:13px;font-weight:600">${name}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:20px;font-weight:600;font-family:'JetBrains Mono',monospace;color:${overall >= 100 ? 'var(--green)' : overall >= 60 ? 'var(--amber)' : 'var(--red)'}">${Math.round(overall)}%</div>
+          <div style="font-size:10px;color:var(--text2)">総合達成率</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px">
+        ${metrics.map(m => `<div style="text-align:center"><div style="font-size:16px;font-weight:600;font-family:'JetBrains Mono',monospace;color:${m.c}">${a[m.key] || 0}<span style="font-size:9px;color:var(--text2)">${m.unit}</span></div><div style="font-size:10px;color:var(--text2)">${m.label}</div><div style="font-size:10px;color:var(--text3)">目標:${t[m.key] || 0}${m.unit}</div></div>`).join('')}
+      </div>
+      ${metrics.map(m => {
+        const pct = t[m.key] > 0 ? Math.min(Math.round((a[m.key] || 0) / t[m.key] * 100), 100) : 0
+        const c = pct >= 100 ? 'var(--green)' : pct >= 60 ? 'var(--amber)' : 'var(--red)'
+        return `<div class="flex ic g2 mb2"><div style="font-size:10px;color:var(--text2);width:55px;flex-shrink:0">${m.label}</div><div class="pbar" style="flex:1;margin:0"><div class="pbar-fill" style="width:${pct}%;background:${c}"></div></div><div style="font-size:10px;font-weight:600;color:${c};width:34px;text-align:right;font-family:'JetBrains Mono',monospace">${pct}%</div></div>`
+      }).join('')}
+    </div>`
+  }).join('')
+}
+
+function openKPIModal() {
+  const members = [...new Set([...Object.keys(kpiData), ...deals.map(d => d.assignee).filter(Boolean)])]
+  document.getElementById('kpiModalBody').innerHTML = `
+    <div style="font-size:11px;color:var(--text2);margin-bottom:14px">各メンバーの月次KPI目標と実績を設定します</div>
+    ${members.map(name => {
+      const d = kpiData[name] || { targets:{}, actuals:{} }
+      return `<div style="margin-bottom:14px;padding:12px;background:var(--surface2);border-radius:8px">
+        <div class="flex ic g2 mb2"><div class="avatar" style="width:28px;height:28px;font-size:10px;background:${avatarColor(name)}22;color:${avatarColor(name)}">${initials(name)}</div><div style="font-size:13px;font-weight:600">${name}</div></div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px">
+          <div class="form-group"><label class="form-label">受注目標(万)</label><input class="form-input" type="number" id="kt-${name}-order" value="${d.targets?.order || ''}"></div>
+          <div class="form-group"><label class="form-label">提案数目標</label><input class="form-input" type="number" id="kt-${name}-proposals" value="${d.targets?.proposals || ''}"></div>
+          <div class="form-group"><label class="form-label">撮影本数目標</label><input class="form-input" type="number" id="kt-${name}-shootings" value="${d.targets?.shootings || ''}"></div>
+          <div class="form-group"><label class="form-label">新規獲得目標</label><input class="form-input" type="number" id="kt-${name}-newLeads" value="${d.targets?.newLeads || ''}"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+          <div class="form-group"><label class="form-label">受注実績</label><input class="form-input" type="number" id="ka-${name}-order" value="${d.actuals?.order || ''}"></div>
+          <div class="form-group"><label class="form-label">提案実績</label><input class="form-input" type="number" id="ka-${name}-proposals" value="${d.actuals?.proposals || ''}"></div>
+          <div class="form-group"><label class="form-label">撮影実績</label><input class="form-input" type="number" id="ka-${name}-shootings" value="${d.actuals?.shootings || ''}"></div>
+          <div class="form-group"><label class="form-label">新規実績</label><input class="form-input" type="number" id="ka-${name}-newLeads" value="${d.actuals?.newLeads || ''}"></div>
+        </div>
+      </div>`
+    }).join('')}
+    <div class="flex g2 mt2">
+      <input class="form-input" id="newKPIMember" placeholder="新しいメンバー名を入力...">
+      <button class="btn btn-ghost" onclick="addKPIMember()">メンバーを追加</button>
+    </div>`
+  openModal('kpiModal')
+}
+function addKPIMember() {
+  const n = document.getElementById('newKPIMember').value.trim()
+  if (!n) return
+  if (!kpiData[n]) kpiData[n] = { targets:{}, actuals:{} }
+  openKPIModal()
+}
+async function saveKPI() {
+  const members = [...new Set([...Object.keys(kpiData), ...deals.map(d => d.assignee).filter(Boolean)])]
+  for (const name of members) {
+    const metrics = ['order','proposals','shootings','newLeads']
+    const t = {}, a = {}
+    metrics.forEach(m => {
+      t[m] = parseFloat(document.getElementById(`kt-${name}-${m}`)?.value) || 0
+      a[m] = parseFloat(document.getElementById(`ka-${name}-${m}`)?.value) || 0
+    })
+    kpiData[name] = { targets: t, actuals: a }
+    await dbSave('kpi', name, { id: name, member: name, targets: t, actuals: a, createdAt: nowStr() })
+  }
+  closeModal('kpiModal')
+  renderKPI()
+}
+
+// ═══════════════════════════════════════════════════════════════
+// VIDEOS
+// ═══════════════════════════════════════════════════════════════
+function renderVideos() {
+  const q = (document.getElementById('vidSearch')?.value || '').toLowerCase()
+  const fc = document.getElementById('vidCatFilter')?.value || ''
+  const list = videos.filter(v => {
+    if (q && !v.title?.toLowerCase().includes(q) && !v.description?.toLowerCase().includes(q)) return false
+    if (fc && v.category !== fc) return false
+    if (activeVidTags.length && !activeVidTags.every(t => v.tags?.some(vt => vt.text === t))) return false
+    return true
+  })
+  const allTags = [...new Set(videos.flatMap(v => (v.tags || []).map(t => t.text)))]
+  const tfEl = document.getElementById('vidTagFilters')
+  if (tfEl) tfEl.innerHTML = allTags.map(t => `<span style="padding:3px 10px;border-radius:99px;font-size:11px;cursor:pointer;border:1px solid ${activeVidTags.includes(t) ? 'var(--accent)' : 'var(--border)'};color:${activeVidTags.includes(t) ? 'var(--text)' : 'var(--text2)'};background:${activeVidTags.includes(t) ? 'rgba(59,110,245,.15)' : 'transparent'}" onclick="toggleVidTag('${t}')">${t}</span>`).join('')
+  const el = document.getElementById('vidGrid')
+  if (!el) return
+  if (!list.length) { el.innerHTML = '<div class="empty">動画が見つかりません</div>'; return }
+  el.innerHTML = list.map(v => {
+    const embed = getVideoEmbed(v.url)
+    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:.15s" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'" onclick="openVidDetail('${v.id}')">
+      <div style="width:100%;height:130px;background:var(--surface2);display:flex;align-items:center;justify-content:center;overflow:hidden">
+        ${embed ? `<iframe src="${embed}" style="width:100%;height:100%;border:none" allowfullscreen></iframe>` : `<div style="text-align:center;color:var(--text3)"><div style="width:36px;height:36px;border-radius:50%;background:rgba(59,110,245,.2);display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:18px;margin:0 auto 6px">▶</div>${v.company || '動画'}</div>`}
+      </div>
+      <div style="padding:10px">
+        <div style="font-size:12px;font-weight:600;margin-bottom:3px">${v.title}</div>
+        <div style="font-size:10px;color:var(--text2);margin-bottom:6px">${v.category || ''}${v.company ? ' · ' + v.company : ''}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:3px">${(v.tags || []).map(t => `<span class="tag-chip" style="background:${TAG_BG(t.color)};color:${t.color}">${t.text}</span>`).join('')}</div>
+      </div>
+    </div>`
+  }).join('')
+}
+function toggleVidTag(t) { if (activeVidTags.includes(t)) activeVidTags = activeVidTags.filter(x => x !== t); else activeVidTags.push(t); renderVideos() }
+function getVideoEmbed(url) {
+  if (!url) return null
+  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]+)/)
+  if (yt) return `https://www.youtube.com/embed/${yt[1]}`
+  const vm = url.match(/vimeo\.com\/(\d+)/)
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}`
+  return null
+}
+function previewVideo() {
+  const embed = getVideoEmbed(document.getElementById('vm-url').value)
+  const wrap = document.getElementById('vidPreviewWrap')
+  if (embed) { document.getElementById('vidPreviewFrame').src = embed; wrap.classList.remove('hidden') }
+  else wrap.classList.add('hidden')
+}
+function openNewVid() {
+  editingVidId = null
+  document.getElementById('vidModalTitle').textContent = '事例動画を追加'
+  const ids = ['vm-title','vm-url','vm-cat','vm-company','vm-desc']
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = '' })
+  document.getElementById('vidPreviewWrap').classList.add('hidden')
+  vidTags = []
+  initTagSystem('vidTagWrap', 'vidTagInput', 'vidTagColors', vidTags)
+  openModal('vidModal')
+}
+function openVidDetail(id) {
+  const v = videos.find(x => x.id === id)
+  if (!v) return
+  currentVidId = id
+  document.getElementById('vidDetailTitle').textContent = v.title
+  const embed = getVideoEmbed(v.url)
+  document.getElementById('vidDetailBody').innerHTML = `
+    ${embed ? `<div style="position:relative;padding-top:56.25%;border-radius:8px;overflow:hidden;background:var(--surface2);margin-bottom:14px"><iframe src="${embed}" style="position:absolute;inset:0;width:100%;height:100%;border:none" allowfullscreen></iframe></div>` : ''}
+    <div class="detail-grid">
+      <div><div class="detail-label">カテゴリ</div><div class="detail-value">${v.category || '-'}</div></div>
+      <div><div class="detail-label">企業名</div><div class="detail-value">${v.company || '-'}</div></div>
+      <div><div class="detail-label">追加日</div><div class="detail-value">${v.createdAt || '-'}</div></div>
+      <div><div class="detail-label">追加者</div><div class="detail-value">${v.addedBy || '-'}</div></div>
+    </div>
+    ${(v.tags || []).length ? `<div class="mb3"><div class="section-divider">タグ</div><div>${v.tags.map(t => `<span class="tag-chip" style="background:${TAG_BG(t.color)};color:${t.color};margin:2px">${t.text}</span>`).join('')}</div></div>` : ''}
+    ${v.description ? `<div><div class="section-divider">説明・活用ポイント</div><div style="font-size:12px;color:var(--text2);line-height:1.7">${v.description.replace(/\n/g, '<br>')}</div></div>` : ''}`
+  openModal('vidDetailModal')
+}
+function editCurrentVid() {
+  const v = videos.find(x => x.id === currentVidId)
+  if (!v) return
+  editingVidId = currentVidId
+  document.getElementById('vidModalTitle').textContent = '動画を編集'
+  document.getElementById('vm-title').value = v.title || ''
+  document.getElementById('vm-url').value = v.url || ''
+  document.getElementById('vm-cat').value = v.category || ''
+  document.getElementById('vm-company').value = v.company || ''
+  document.getElementById('vm-desc').value = v.description || ''
+  vidTags = [...(v.tags || [])]
+  initTagSystem('vidTagWrap', 'vidTagInput', 'vidTagColors', vidTags)
+  previewVideo()
+  closeModal('vidDetailModal')
+  openModal('vidModal')
+}
+async function saveVideo() {
+  const title = document.getElementById('vm-title').value.trim()
+  if (!title) { alert('タイトルは必須です'); return }
+  const id = editingVidId || Date.now().toString()
+  const vid = {
+    id, title,
+    url: document.getElementById('vm-url').value,
+    category: document.getElementById('vm-cat').value,
+    company: document.getElementById('vm-company').value,
+    description: document.getElementById('vm-desc').value,
+    tags: [...vidTags],
+    createdAt: editingVidId ? (videos.find(v => v.id === editingVidId)?.createdAt || nowStr()) : nowStr(),
+    addedBy: currentUser?.displayName || '担当者',
+  }
+  await dbSave('videos', id, vid)
+  closeModal('vidModal')
+}
+async function deleteCurrentVid() {
+  if (!currentVidId || !confirm('この動画を削除してよろしいですか？')) return
+  await dbDelete('videos', currentVidId)
+  closeModal('vidDetailModal')
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SALES
+// ═══════════════════════════════════════════════════════════════
+function setSalesTab(t, btn) {
+  salesTabMode = t
+  document.querySelectorAll('.tab-grp .tab-btn').forEach(b => b.classList.remove('active'))
+  btn.classList.add('active')
+  document.getElementById('salesChartTitle').textContent = t === 'monthly' ? '月次売上 vs 目標' : '四半期売上 vs 目標'
+  renderSales()
+}
+function renderSales() {
+  const year = parseInt(document.getElementById('salesYear')?.value) || 2025
+  const mt = parseFloat(document.getElementById('monthTarget')?.value) || 1000
+  const yt = parseFloat(document.getElementById('yearTarget')?.value) || 12000
+  const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']
+  const won = deals.filter(d => d.status === 'complete' || d.status === 'won')
+  const data = salesTabMode === 'monthly'
+    ? months.map((_, i) => { const m = String(i + 1).padStart(2, '0'); return won.filter(d => d.lastActivity?.startsWith(`${year}-${m}`)).reduce((a, d) => a + (d.order || 0), 0) })
+    : [0,1,2,3].map(q => won.filter(d => { const m = parseInt(d.lastActivity?.slice(5, 7) || '0'), y = parseInt(d.lastActivity?.slice(0, 4) || '0'); return y === year && m >= q * 3 + 1 && m <= q * 3 + 3 }).reduce((a, d) => a + (d.order || 0), 0))
+  const yearWon = won.filter(d => d.lastActivity?.startsWith(String(year))).reduce((a, d) => a + (d.order || 0), 0)
+  const yearCost = dispatches.reduce((a, dp) => { const d = deals.find(x => x.id === dp.dealId); return d?.lastActivity?.startsWith(String(year)) ? a + (dp.amount || 0) : a }, 0)
+  const yearGP = yearWon - yearCost
+  const tm = new Date().getMonth()
+  const thisMo = won.filter(d => d.lastActivity?.startsWith(`${year}-${String(tm + 1).padStart(2, '0')}`)).reduce((a, d) => a + (d.order || 0), 0)
+  const yearAch = yt > 0 ? Math.round(yearWon / yt * 100) : 0
+  const moAch = mt > 0 ? Math.round(thisMo / mt * 100) : 0
+  const smEl = document.getElementById('salesMetrics')
+  if (smEl) smEl.innerHTML = `
+    <div class="metric"><div class="metric-label">今月受注額</div><div class="metric-value success-text">¥${thisMo.toLocaleString()}万</div><div class="metric-sub">達成率 ${moAch}%</div><div class="pbar mt2"><div class="pbar-fill" style="width:${Math.min(moAch, 100)}%;background:${moAch >= 100 ? 'var(--green)' : moAch >= 60 ? 'var(--amber)' : 'var(--red)'}"></div></div></div>
+    <div class="metric"><div class="metric-label">${year}年受注額</div><div class="metric-value" style="color:var(--accent)">¥${yearWon.toLocaleString()}万</div><div class="metric-sub">年次達成率 ${yearAch}%</div><div class="pbar mt2"><div class="pbar-fill" style="width:${Math.min(yearAch, 100)}%;background:${yearAch >= 100 ? 'var(--green)' : yearAch >= 60 ? 'var(--amber)' : 'var(--red)'}"></div></div></div>
+    <div class="metric"><div class="metric-label">${year}年粗利</div><div class="metric-value" style="color:var(--amber)">¥${yearGP.toLocaleString()}万</div><div class="metric-sub">粗利率 ${yearWon > 0 ? Math.round(yearGP / yearWon * 100) : 0}%</div></div>`
+  const tgts = salesTabMode === 'monthly' ? months.map(() => mt) : ['Q1','Q2','Q3','Q4'].map(() => mt * 3)
+  const lbls = salesTabMode === 'monthly' ? months : ['Q1','Q2','Q3','Q4']
+  if (slChart) slChart.destroy()
+  const sc = document.getElementById('salesChart')
+  if (sc) slChart = new Chart(sc, { type:'bar', data:{ labels:lbls, datasets:[{ label:'受注額', data, backgroundColor:'rgba(34,197,94,.7)', borderRadius:3 }, { label:'目標', data:tgts, type:'line', borderColor:'#3b6ef5', borderWidth:2, pointRadius:3, fill:false, tension:.3 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ labels:{ color:'#8892aa', font:{ size:10 }, boxWidth:8 } } }, scales:{ x:{ ticks:{ color:'#8892aa', font:{ size:9 }, autoSkip:false } }, y:{ ticks:{ color:'#8892aa', font:{ size:9 } } } } } })
+  const assignees = [...new Set(deals.map(d => d.assignee).filter(Boolean))]
+  const aData = assignees.map(a => won.filter(d => d.assignee === a).reduce((s, d) => s + (d.order || 0), 0))
+  if (asgChart) asgChart.destroy()
+  const ac = document.getElementById('assigneeChart')
+  if (ac) asgChart = new Chart(ac, { type:'bar', data:{ labels:assignees, datasets:[{ data:aData, backgroundColor:ROLE_COLORS.slice(0, assignees.length).map(c => c + 'cc'), borderRadius:3 }] }, options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ ticks:{ color:'#8892aa', font:{ size:9 } } }, y:{ ticks:{ color:'#8892aa', font:{ size:9 } } } } } })
+  const abEl = document.getElementById('achievementBars')
+  if (abEl) abEl.innerHTML = months.map((m, i) => {
+    const w = won.filter(d => d.lastActivity?.startsWith(`${year}-${String(i + 1).padStart(2, '0')}`)).reduce((a, d) => a + (d.order || 0), 0)
+    const ach = mt > 0 ? Math.round(w / mt * 100) : 0
+    const c = ach >= 100 ? 'var(--green)' : ach >= 60 ? 'var(--amber)' : 'var(--red)'
+    return `<div style="display:grid;grid-template-columns:32px 1fr 68px 38px;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)">
+      <div style="font-size:10px;color:var(--text2);text-align:right">${m}</div>
+      <div class="pbar" style="margin:0"><div class="pbar-fill" style="width:${Math.min(ach, 100)}%;background:${c}"></div></div>
+      <div style="font-size:10px;color:var(--text2);font-family:'JetBrains Mono',monospace">${w.toLocaleString()}万</div>
+      <div style="font-size:10px;font-weight:600;color:${c};font-family:'JetBrains Mono',monospace">${ach}%</div>
+    </div>`
+  }).join('')
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AI SECRETARY
+// ═══════════════════════════════════════════════════════════════
+function updateReminderDeals() {
+  const el = document.getElementById('reminderDealSel')
+  if (el) el.innerHTML = deals.map(d => `<option value="${d.id}">${d.name} (${d.assignee || '未割当'})</option>`).join('')
+}
+function addAIMsg(text, isUser) {
+  const el = document.getElementById('aiMessages')
+  if (!el) return
+  const div = document.createElement('div')
+  div.className = `ai-msg ${isUser ? 'user' : 'bot'}`
+  div.innerHTML = `<div class="msg-label">${isUser ? 'あなた' : 'AIセクレタリー'}</div><div class="msg-bubble">${text.replace(/\n/g, '<br>')}</div>`
+  el.appendChild(div)
+  el.scrollTop = el.scrollHeight
+}
+async function sendAI() {
+  const inp = document.getElementById('aiInput')
+  const text = inp.value.trim()
+  if (!text) return
+  inp.value = ''
+  addAIMsg(text, true)
+  const thinking = document.createElement('div')
+  thinking.className = 'ai-msg bot'
+  thinking.innerHTML = '<div class="msg-label">AIセクレタリー</div><div class="msg-bubble muted">考え中...</div>'
+  document.getElementById('aiMessages').appendChild(thinking)
+
+  const ds = deals.slice(0, 12).map(d => `[${d.name}|${d.client?.company}|${getStatusLabel(d.status)}|${d.assignee}|受注${d.order}万|原価${dealCost(d)}万|粗利${dealGP(d)}万]`).join('\n')
+  const eqs = equipment.map(e => { const ar = rentals.find(r => r.equipmentId === e.id && !r.returned); return `[${e.name}|${EQ_STATUS[e.status]?.label}|${ar ? '貸出先:' + ar.to + '〜' + ar.end : ''}]` }).join('\n')
+  const kpis = Object.entries(kpiData).map(([n, d]) => `[${n}|受注目標${d.targets?.order}万/実績${d.actuals?.order}万]`).join('\n')
+  aiHistory.push({ role:'user', content:text })
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:1000,
+        system: `あなたはMIREAL株式会社（動画制作会社）の専任AIセクレタリーです。\n\n【案件】\n${ds}\n\n【機材】\n${eqs}\n\n【KPI】\n${kpis}\n\n日本語で丁寧かつ実用的に回答してください。`,
+        messages: aiHistory.slice(-10)
+      })
+    })
+    const data = await res.json()
+    const reply = data.content?.map(c => c.text || '').join('') || 'エラーが発生しました。'
+    aiHistory.push({ role:'assistant', content:reply })
+    thinking.remove(); addAIMsg(reply, false)
+  } catch (e) { thinking.remove(); addAIMsg('接続エラーが発生しました。しばらくしてから再度お試しください。', false) }
+}
+function aiQ(t) { document.getElementById('aiInput').value = t; switchTab('secretary'); sendAI() }
+function sendReminder() {
+  const d = deals.find(x => x.id === document.getElementById('reminderDealSel').value)
+  const email = document.getElementById('reminderEmailInput').value
+  aiQ(`以下の案件のフォローアップリマインドメール文案を作成してください。\n宛先: ${email || d?.client?.email || '担当者'}\n案件名: ${d?.name}\n企業名: ${d?.client?.company}\n担当者: ${d?.client?.contact}\nステータス: ${getStatusLabel(d?.status)}`)
+}
+function addWelcome() {
+  if (welcomeAdded) return
+  welcomeAdded = true
+  const stalled = deals.filter(d => d.status === 'stalled').length
+  const gp = deals.filter(d => d.status === 'complete' || d.status === 'won').reduce((a, d) => a + dealGP(d), 0)
+  addAIMsg(`こんにちは！MIREALのAIセクレタリーです。\n\n📽️ 現在の状況:\n・案件数: ${deals.length}件 / 機材: ${equipment.length}点\n・累計粗利: ${gp.toLocaleString()}万円\n・停滞案件: ${stalled}件${stalled > 0 ? ' ⚠️ 要フォロー' : ''}\n\n案件分析・業務委託の稼働確認・原価分析・リマインドメール作成など、何でもお任せください！`, false)
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TAG SYSTEM
+// ═══════════════════════════════════════════════════════════════
+function initTagSystem(wrapId, inputId, colorsId, arr) {
+  const wrap = document.getElementById(wrapId)
+  const inp = document.getElementById(inputId)
+  const colEl = document.getElementById(colorsId)
+  if (!wrap || !inp || !colEl) return
+  colEl.innerHTML = TAG_COLORS.map((c, i) => `<div class="tag-color${i === 0 ? ' active' : ''}" style="background:${c}" data-color="${c}" onclick="selectTagColor(this,'${colorsId}')"></div>`).join('')
+  renderTagsIn(wrapId, arr, inputId)
+  inp.onkeydown = function(e) {
+    if (e.key === 'Enter' && this.value.trim()) {
+      e.preventDefault()
+      const color = document.querySelector(`#${colorsId} .tag-color.active`)?.dataset.color || TAG_COLORS[0]
+      arr.push({ text: this.value.trim(), color })
+      this.value = ''
+      renderTagsIn(wrapId, arr, inputId)
+    }
+  }
+}
+function selectTagColor(el, colorsId) {
+  document.querySelectorAll(`#${colorsId} .tag-color`).forEach(d => d.classList.remove('active'))
+  el.classList.add('active')
+}
+function renderTagsIn(wrapId, arr, inputId) {
+  const wrap = document.getElementById(wrapId)
+  const inp = document.getElementById(inputId)
+  if (!wrap || !inp) return
+  wrap.querySelectorAll('.tag-chip').forEach(e => e.remove())
+  arr.forEach((t, i) => {
+    const span = document.createElement('span')
+    span.className = 'tag-chip'
+    span.style.background = TAG_BG(t.color)
+    span.style.color = t.color
+    span.innerHTML = `${t.text} <button class="tag-chip-remove" onclick="removeTag(${i},'${wrapId}','${inputId}')">✕</button>`
+    wrap.insertBefore(span, inp)
+  })
+}
+function removeTag(i, wrapId, inputId) {
+  if (wrapId === 'custTagWrap') { custTags.splice(i, 1); renderTagsIn(wrapId, custTags, inputId) }
+  else if (wrapId === 'flSkillWrap') { flSkills.splice(i, 1); renderTagsIn(wrapId, flSkills, inputId) }
+  else { vidTags.splice(i, 1); renderTagsIn(wrapId, vidTags, inputId) }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════════════
+function updateFilterSelects() {
+  const assignees = [...new Set(deals.map(d => d.assignee).filter(Boolean))]
+  const dAsgEl = document.getElementById('dealAssignee')
+  if (dAsgEl) dAsgEl.innerHTML = '<option value="">全担当者</option>' + assignees.map(a => `<option>${a}</option>`).join('')
+  const pipeEl = document.getElementById('pipeFilter')
+  if (pipeEl) pipeEl.innerHTML = '<option value="">全担当者</option>' + assignees.map(a => `<option>${a}</option>`).join('')
+  const allStatuses = Object.entries(PHASES).flatMap(([, ph]) => Object.entries(ph.statuses).map(([k, v]) => `<option value="${k}">${v}</option>`))
+  const dsEl = document.getElementById('dealStatus')
+  if (dsEl) dsEl.innerHTML = '<option value="">全ステータス</option>' + allStatuses.join('')
+  const roles = [...new Set(freelancers.map(f => f.role).filter(Boolean))]
+  const flRoleEl = document.getElementById('flRoleFilter')
+  if (flRoleEl) flRoleEl.innerHTML = '<option value="">全職種</option>' + roles.map(r => `<option>${r}</option>`).join('')
+  const cats = [...new Set(equipment.map(e => e.category).filter(Boolean))]
+  const eqCatEl = document.getElementById('eqCatFilter')
+  if (eqCatEl) eqCatEl.innerHTML = '<option value="">全カテゴリ</option>' + cats.map(c => `<option>${c}</option>`).join('')
+  const vidCats = [...new Set(videos.map(v => v.category).filter(Boolean))]
+  const vidCatEl = document.getElementById('vidCatFilter')
+  if (vidCatEl) vidCatEl.innerHTML = '<option value="">全カテゴリ</option>' + vidCats.map(c => `<option>${c}</option>`).join('')
+}
+
+// 起動
+initFirebase()
+</script>
+</body>
+</html>
